@@ -34,7 +34,7 @@ The document folders are included with `.gitkeep` files only. Real documents, ou
 
 ## What The App Does
 
-- Reads `.jpg`, `.jpeg`, `.png`, and `.pdf` files.
+- Reads `.jpg`, `.jpeg`, `.png`, and `.pdf` files from local folders or browser uploads.
 - Runs Tesseract OCR with a staged performance pipeline.
 - Uses filename parsing before OCR to avoid unnecessary work.
 - Detects document templates for DN Associates, CGHS, HRF/GPO, hospital orders, Sun Pharma, Alembic, and generic supplier invoices.
@@ -182,7 +182,15 @@ Branch: main
 Main file path: app.py
 ```
 
-Important: Streamlit Cloud cannot access files on your Windows computer. For real business use with local folders and private documents, run this app locally. Cloud deployment is best for testing the app interface and rules with uploaded/sample files.
+On Streamlit Cloud, upload documents in the app under `Upload Documents`. The `/mount/src/...` path shown in the sidebar is the temporary server folder, not a folder on your computer.
+
+After processing online, use the download buttons for:
+
+- Excel mapping file.
+- Renamed processed files ZIP.
+- Review required files ZIP.
+
+Important: Streamlit Cloud cannot directly browse files on your Windows or Mac computer. For real business use with local network folders and private documents, the local version is still recommended.
 
 ## GitHub Push
 
@@ -196,4 +204,3 @@ git commit -m "Deploy Streamlit document labeling app"
 git remote add origin https://github.com/mohitm-supe/my-python-app.git
 git push -u origin main
 ```
-

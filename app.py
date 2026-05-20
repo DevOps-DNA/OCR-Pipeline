@@ -1,8 +1,10 @@
 import hashlib
+import io
 import json
 import re
 import shutil
 import time
+import zipfile
 from datetime import datetime
 from pathlib import Path
 
@@ -1813,6 +1815,34 @@ def find_supported_files(input_dir: Path) -> list[Path]:
     )
 
 
+def save_uploaded_files(uploaded_files) -> list[Path]:
+    """Save browser-uploaded documents into the app input queue."""
+    saved_files = []
+    for uploaded_file in uploaded_files or []:
+        original_name = Path(uploaded_file.name).name
+        extension = Path(original_name).suffix.lower()
+        if extension not in SUPPORTED_EXTENSIONS:
+            continue
+
+        destination = unique_destination_path(DEFAULT_INPUT_DIR, original_name)
+        destination.write_bytes(uploaded_file.getbuffer())
+        saved_files.append(destination)
+
+    return saved_files
+
+
+def make_zip_download(file_paths: list[Path]) -> bytes:
+    """Create an in-memory ZIP file for browser download."""
+    zip_buffer = io.BytesIO()
+    with zipfile.ZipFile(zip_buffer, "w", zipfile.ZIP_DEFLATED) as zip_file:
+        for file_path in file_paths:
+            if file_path.exists() and file_path.is_file():
+                zip_file.write(file_path, arcname=file_path.name)
+
+    zip_buffer.seek(0)
+    return zip_buffer.getvalue()
+
+
 def save_mapping_excel(results: list[dict]) -> Path:
     """Save the mapping output to an Excel file."""
     timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
@@ -1837,10 +1867,11 @@ def main() -> None:
     with st.sidebar:
         st.header("Folders")
         st.caption(f"Project folder: {APP_ROOT}")
+        st.caption("On Streamlit Cloud, use the upload box in the main page. The path below is only the app's temporary server folder.")
         input_folder_text = st.text_input(
-            "Input folder path",
+            "Advanced: input folder path",
             value=str(DEFAULT_INPUT_DIR),
-            help="Place JPG, JPEG, PNG, and PDF files in this folder before processing.",
+            help="For local desktop use, place JPG, JPEG, PNG, and PDF files in this folder before processing.",
         )
         st.info("Original files are copied to backup before the app moves them.")
         st.header("Performance")
@@ -1867,6 +1898,26 @@ def main() -> None:
     )
 
     input_dir = Path(input_folder_text).expanduser()
+    st.subheader("Upload Documents")
+    st.caption("For the online app, upload files here. The server path in the sidebar is not a folder on your computer.")
+    uploaded_files = st.file_uploader(
+        "Upload JPG, JPEG, PNG, or PDF files",
+        type=["jpg", "jpeg", "png", "pdf"],
+        accept_multiple_files=True,
+    )
+
+    uploaded_signature = tuple((uploaded_file.name, uploaded_file.size) for uploaded_file in uploaded_files or [])
+    if "last_uploaded_signature" not in st.session_state:
+        st.session_state["last_uploaded_signature"] = ()
+
+    if uploaded_files and uploaded_signature != st.session_state["last_uploaded_signature"]:
+        saved_files = save_uploaded_files(uploaded_files)
+        st.session_state["last_uploaded_signature"] = uploaded_signature
+        if saved_files:
+            st.success(f"Added {len(saved_files)} uploaded file(s) to the processing queue.")
+        else:
+            st.warning("No supported files were added. Please upload JPG, JPEG, PNG, or PDF files.")
+
     files = find_supported_files(input_dir)
     ocr_ready, missing_tools = check_ocr_setup(files)
 
@@ -1918,6 +1969,33 @@ def main() -> None:
                 data=excel_file,
                 file_name=output_excel.name,
                 mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+            )
+
+        processed_downloads = [
+            PROCESSED_DIR / result["New File Name"]
+            for result in results
+            if result.get("Status") == "Processed" and result.get("New File Name")
+        ]
+        review_downloads = [
+            REVIEW_DIR / result["Original File Name"]
+            for result in results
+            if result.get("Status") != "Processed" and result.get("Original File Name")
+        ]
+
+        if processed_downloads:
+            st.download_button(
+                label="Download Renamed Processed Files",
+                data=make_zip_download(processed_downloads),
+                file_name="processed_files.zip",
+                mime="application/zip",
+            )
+
+        if review_downloads:
+            st.download_button(
+                label="Download Review Required Files",
+                data=make_zip_download(review_downloads),
+                file_name="review_required_files.zip",
+                mime="application/zip",
             )
 
     st.divider()
