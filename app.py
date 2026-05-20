@@ -1341,6 +1341,15 @@ def safe_filename_part(value: str, fallback: str) -> str:
     return value.strip("_.")[:60] or fallback
 
 
+def document_type_code(document_type: str) -> str:
+    """Return the short document type code used in final filenames."""
+    return {
+        "POD": "POD",
+        "Purchase Invoice": "PI",
+        "Purchase Order": "PO",
+    }.get(document_type, "ReviewRequired")
+
+
 def build_new_filename(
     document_type: str,
     invoice_no: str,
@@ -1349,21 +1358,23 @@ def build_new_filename(
     customer: str,
     extension: str,
 ) -> str:
-    """Create the final file name using the updated business convention."""
+    """Create the final file name as DocumentType_DocumentNumber."""
+    type_part = document_type_code(document_type)
+
     if document_type == "POD":
-        invoice_part = safe_filename_part(invoice_no, "NoInvoice")
-        return f"{invoice_part}_POD{extension.lower()}"
+        number_part = safe_filename_part(invoice_no, "NoInvoice")
+        return f"{type_part}_{number_part}{extension.lower()}"
 
     if document_type == "Purchase Invoice":
-        invoice_part = safe_filename_part(invoice_no, "NoInvoice")
-        return f"{invoice_part}_PI{extension.lower()}"
+        number_part = safe_filename_part(invoice_no, "NoInvoice")
+        return f"{type_part}_{number_part}{extension.lower()}"
 
     if document_type == "Purchase Order":
         number_part = safe_filename_part(po_no or order_no, "NoOrder")
-        customer_part = safe_filename_part(customer, "UnknownCustomer")
-        return f"{number_part}_{customer_part}_PO{extension.lower()}"
+        return f"{type_part}_{number_part}{extension.lower()}"
 
-    return f"ReviewRequired_{safe_filename_part(invoice_no or po_no or order_no, 'NoNumber')}{extension.lower()}"
+    number_part = safe_filename_part(invoice_no or po_no or order_no, "NoNumber")
+    return f"{type_part}_{number_part}{extension.lower()}"
 
 
 def unique_destination_path(folder: Path, filename: str) -> Path:
@@ -1714,14 +1725,15 @@ def process_file(file_path: Path, settings=None) -> dict:
 def build_manual_result(
     file_path: Path,
     document_type: str,
-    invoice_no: str,
-    order_no: str,
-    customer: str,
-    extracted_date: str,
+    document_number: str,
 ) -> dict:
     """Create a mapping row from user-corrected review values."""
+    document_number = normalize_extracted_number(document_number)
+    invoice_no = document_number if document_type in {"POD", "Purchase Invoice"} else ""
+    order_no = document_number if document_type == "Purchase Order" else ""
     po_no = order_no if document_type == "Purchase Order" else ""
-    customer = clean_customer_name(customer) or "UnknownCustomer"
+    customer = ""
+    extracted_date = ""
     primary_number = choose_primary_number(document_type, order_no, invoice_no, po_no)
     new_filename = ""
     status = "Review Required"
@@ -1773,13 +1785,10 @@ def build_manual_result(
 def apply_manual_review_correction(
     file_path: Path,
     document_type: str,
-    invoice_no: str,
-    order_no: str,
-    customer: str,
-    extracted_date: str,
+    document_number: str,
 ) -> tuple[dict, Path]:
     """Rename a review file using manually corrected values and write an Excel row."""
-    result = build_manual_result(file_path, document_type, invoice_no, order_no, customer, extracted_date)
+    result = build_manual_result(file_path, document_type, document_number)
 
     if result["Status"] != "Manually Processed":
         return result, Path("")
@@ -2059,6 +2068,13 @@ def main() -> None:
     document_type_options = ["POD", "Purchase Invoice", "Purchase Order"]
     suggested_type = review_analysis.get("Document Type", "POD")
     suggested_index = document_type_options.index(suggested_type) if suggested_type in document_type_options else 0
+    suggested_number = review_analysis.get("Primary Number Used", "")
+    if not suggested_number:
+        suggested_number = (
+            review_analysis.get("Extracted Invoice No", "")
+            or review_analysis.get("Extracted PO No", "")
+            or review_analysis.get("Extracted Order No", "")
+        )
 
     manual_col1, manual_col2 = st.columns(2)
     with manual_col1:
@@ -2067,19 +2083,19 @@ def main() -> None:
             options=document_type_options,
             index=suggested_index,
         )
-        manual_invoice_no = st.text_input("Invoice No", value=review_analysis.get("Extracted Invoice No", ""))
-        manual_order_no = st.text_input("Order No / PO No", value=review_analysis.get("Extracted PO No", ""))
 
     with manual_col2:
-        manual_customer = st.text_input("Customer", value=review_analysis.get("Customer/Hospital", "UnknownCustomer"))
-        manual_date = st.text_input("Date", value=review_analysis.get("Extracted Date", ""))
+        manual_document_number = st.text_input("Document number", value=suggested_number)
+
+    preview_invoice_no = manual_document_number if manual_document_type in {"POD", "Purchase Invoice"} else ""
+    preview_order_no = manual_document_number if manual_document_type == "Purchase Order" else ""
 
     preview_name = build_new_filename(
         manual_document_type,
-        manual_invoice_no,
-        manual_order_no,
-        manual_order_no,
-        manual_customer or "UnknownCustomer",
+        preview_invoice_no,
+        preview_order_no,
+        preview_order_no,
+        "",
         selected_review_file.suffix,
     )
     st.caption(f"Corrected file name preview: {preview_name}")
@@ -2088,10 +2104,7 @@ def main() -> None:
         result, manual_excel = apply_manual_review_correction(
             selected_review_file,
             manual_document_type,
-            manual_invoice_no,
-            manual_order_no,
-            manual_customer,
-            manual_date,
+            manual_document_number,
         )
 
         if result["Status"] == "Manually Processed":

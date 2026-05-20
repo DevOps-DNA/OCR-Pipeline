@@ -42,9 +42,9 @@ The document folders are included with `.gitkeep` files only. Real documents, ou
 - Renames files using:
 
 ```text
-<InvoiceNo>_POD.<extension>
-<InvoiceNo>_PI.<extension>
-<OrderNo>_<Customer>_PO.<extension>
+POD_<InvoiceNo>.<extension>
+PI_<InvoiceNo>.<extension>
+PO_<OrderNo>.<extension>
 ```
 
 - Copies originals to `05_Backup_Originals`.
