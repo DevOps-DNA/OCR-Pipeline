@@ -1,15 +1,2027 @@
-import base64
+import hashlib
+import json
+import re
+import shutil
+import time
+from datetime import datetime
 from pathlib import Path
 
+import pandas as pd
+import pytesseract
+import streamlit as st
+from pdf2image import convert_from_path
+from PIL import Image, ImageEnhance, ImageFilter, ImageOps
 
-def _load_embedded_app() -> str:
-    source_dir = Path(__file__).resolve().parent / "app_source"
-    payload = "".join(
-        part.read_text(encoding="utf-8")
-        for part in sorted(source_dir.glob("part_*"))
+try:
+    import cv2
+    import numpy as np
+except ImportError:
+    cv2 = None
+    np = None
+
+
+# ---------------------------------------------------------------------------
+# Folder configuration
+# ---------------------------------------------------------------------------
+
+APP_ROOT = Path(__file__).resolve().parent
+DEFAULT_INPUT_DIR = APP_ROOT / "01_Input_Files"
+PROCESSED_DIR = APP_ROOT / "02_Processed_Files"
+REVIEW_DIR = APP_ROOT / "03_Review_Required"
+EXCEL_DIR = APP_ROOT / "04_Output_Excel"
+BACKUP_DIR = APP_ROOT / "05_Backup_Originals"
+CACHE_DIR = APP_ROOT / "06_OCR_Cache"
+
+SUPPORTED_EXTENSIONS = {".jpg", ".jpeg", ".png", ".pdf"}
+REVIEW_CONFIDENCE_LIMIT = 70
+OCR_ROTATIONS = [0, 90, 180, 270]
+OUTPUT_COLUMNS = [
+    "Original File Name",
+    "New File Name",
+    "Document Type",
+    "Template Detected",
+    "Extracted Invoice No",
+    "Extracted Order No",
+    "Extracted PO No",
+    "Extracted Date",
+    "Customer/Hospital",
+    "Primary Number Used",
+    "Number Source",
+    "Classification Rule Used",
+    "PO Indicator Found",
+    "POD Indicator Found",
+    "Invoice Indicator Found",
+    "Orientation Used",
+    "OCR Quality Score",
+    "Processing Mode",
+    "OCR Mode Used",
+    "OCR Calls Count",
+    "Processing Time Seconds",
+    "Early Stop Used",
+    "Cache Used",
+    "Confidence",
+    "Status",
+    "Remarks",
+]
+
+
+def ensure_project_folders() -> None:
+    """Create required folders if they do not already exist."""
+    for folder in [
+        DEFAULT_INPUT_DIR,
+        PROCESSED_DIR,
+        REVIEW_DIR,
+        EXCEL_DIR,
+        BACKUP_DIR,
+        CACHE_DIR,
+    ]:
+        folder.mkdir(parents=True, exist_ok=True)
+
+
+def check_ocr_setup(files: list[Path]) -> tuple[bool, list[str]]:
+    """
+    Check whether required OCR command-line tools are installed.
+
+    pytesseract is only the Python bridge. The separate Tesseract OCR program
+    must also be installed and available in PATH. PDF files also need Poppler.
+    """
+    missing_tools = []
+
+    if files and shutil.which("tesseract") is None:
+        missing_tools.append("Tesseract OCR is not installed or is not in PATH.")
+
+    has_pdf = any(file_path.suffix.lower() == ".pdf" for file_path in files)
+    if has_pdf and shutil.which("pdftoppm") is None:
+        missing_tools.append("Poppler is not installed or is not in PATH. PDF files need Poppler.")
+
+    return not missing_tools, missing_tools
+
+
+# ---------------------------------------------------------------------------
+# OCR helpers
+# ---------------------------------------------------------------------------
+
+def resize_for_ocr(image: Image.Image, min_width: int = 1800, max_width: int = 2600) -> Image.Image:
+    """Resize camera images into an OCR-friendly width range."""
+    width, height = image.size
+
+    if min_width <= width <= max_width:
+        return image
+
+    target_width = min_width if width < min_width else max_width
+    scale = target_width / width
+    new_size = (target_width, int(height * scale))
+    return image.resize(new_size, Image.Resampling.LANCZOS)
+
+
+def deskew_image_if_possible(image: Image.Image) -> Image.Image:
+    """
+    Straighten a tilted image when OpenCV is available.
+
+    Deskewing is optional because the app should still run even if OpenCV is
+    not installed. The rest of the preprocessing still helps OCR.
+    """
+    if cv2 is None or np is None:
+        return image
+
+    image_array = np.array(image)
+    inverted = cv2.bitwise_not(image_array)
+    threshold = cv2.threshold(inverted, 0, 255, cv2.THRESH_BINARY | cv2.THRESH_OTSU)[1]
+    coordinates = np.column_stack(np.where(threshold > 0))
+
+    if len(coordinates) < 100:
+        return image
+
+    angle = cv2.minAreaRect(coordinates)[-1]
+    if angle < -45:
+        angle = -(90 + angle)
+    else:
+        angle = -angle
+
+    if abs(angle) < 0.5 or abs(angle) > 15:
+        return image
+
+    height, width = image_array.shape[:2]
+    center = (width // 2, height // 2)
+    matrix = cv2.getRotationMatrix2D(center, angle, 1.0)
+    rotated = cv2.warpAffine(
+        image_array,
+        matrix,
+        (width, height),
+        flags=cv2.INTER_CUBIC,
+        borderMode=cv2.BORDER_REPLICATE,
     )
-    return base64.b64decode(payload.encode("ascii")).decode("utf-8")
+    return Image.fromarray(rotated)
 
 
-compiled_app = compile(_load_embedded_app(), "app_embedded.py", "exec")
-exec(compiled_app, globals())
+def preprocess_image_for_ocr(image: Image.Image, apply_threshold: bool = False) -> Image.Image:
+    """
+    Prepare scanned pages and camera photos before OCR.
+
+    The app converts to grayscale, enlarges smaller images, increases contrast,
+    and deskews when optional OpenCV support is available.
+    """
+    image = ImageOps.exif_transpose(image)
+    image = image.convert("L")
+    image = resize_for_ocr(image)
+    image = ImageOps.autocontrast(image)
+    image = ImageEnhance.Contrast(image).enhance(1.8)
+    image = image.filter(ImageFilter.SHARPEN)
+    if apply_threshold:
+        image = image.point(lambda pixel: 255 if pixel > 165 else 0)
+    image = deskew_image_if_possible(image)
+    return image
+
+
+def crop_ocr_zones(image: Image.Image) -> list[tuple[str, Image.Image]]:
+    """Return full-page and header zones for extra OCR passes."""
+    width, height = image.size
+    top_height = max(1, int(height * 0.30))
+    top_right_left = int(width * 0.55)
+
+    return [
+        ("full", image),
+        ("top_30", image.crop((0, 0, width, top_height))),
+        ("top_right", image.crop((top_right_left, 0, width, top_height))),
+    ]
+
+
+def top_40_zone(image: Image.Image) -> Image.Image:
+    """Return a header crop for quick number/template recovery."""
+    width, height = image.size
+    return image.crop((0, 0, width, max(1, int(height * 0.40))))
+
+
+def ocr_quality_score(text: str, file_name: str = "") -> int:
+    """
+    Score OCR quality using readable words plus known document signals.
+
+    This lets the app choose the best rotation for sideways scans/screenshots.
+    """
+    combined_text = f"{text}\n{file_name}"
+    words = re.findall(r"[A-Za-z0-9]{3,}", combined_text)
+    score = min(len(words), 200)
+
+    quality_patterns = [
+        r"\btax\s+invoice\b",
+        r"\binvoice\s*(?:no|number|sr\.?no)\b",
+        r"\bpurchase\s+order\b",
+        r"\bsupply\s+order\b",
+        r"\bsupplier\s+issue\s+desk\b",
+        r"\bcghs\b",
+        r"\bhrf\b",
+        r"\bgstin\b",
+        r"\bcgst\b",
+        r"\bsgst\b",
+        r"\bhsn\b",
+        r"\bDN\s*[/_\\\-\s]?\s*\d{2}\s*[-/_\\\s]\s*\d{2}\s*[-/_\\\s]\s*\d{3,5}\b",
+        r"\b(?:SD|SI)\d{8,14}\b",
+        r"\b(?:D?262000|261000)\d{6,}\b",
+        r"\bKGMC\s*[/_\\-]\s*HRF\s*[/_\\-]\s*\d+",
+        r"\bPGI\s*[/_\\-]\s*HRF",
+        r"\bGPO\s*[:/_\\-]\s*\d{4}",
+        r"\b242604\d{3,8}\b",
+    ]
+
+    for pattern in quality_patterns:
+        if re.search(pattern, combined_text, flags=re.IGNORECASE):
+            score += 35
+
+    return score
+
+
+def ocr_rotated_page(image: Image.Image, file_name: str = "") -> dict:
+    """Run OCR at four rotations and return the highest-quality result."""
+    best_result = {"text": "", "orientation": 0, "quality": 0}
+
+    for rotation in OCR_ROTATIONS:
+        rotated = image.rotate(rotation, expand=True) if rotation else image
+        for threshold_mode in [False, True]:
+            prepared = preprocess_image_for_ocr(rotated, apply_threshold=threshold_mode)
+            zone_text = []
+
+            for zone_name, zone_image in crop_ocr_zones(prepared):
+                try:
+                    zone_text.append(f"\n--- OCR {zone_name} ---\n{pytesseract.image_to_string(zone_image)}")
+                except Exception:
+                    continue
+
+            text = "\n".join(zone_text)
+            quality = ocr_quality_score(text, file_name)
+            orientation_label = f"{rotation}{'-threshold' if threshold_mode else ''}"
+
+            if quality > best_result["quality"]:
+                best_result = {"text": text, "orientation": orientation_label, "quality": quality}
+
+    return best_result
+
+
+def ocr_single_image(image: Image.Image, file_name: str, rotation: int = 0, threshold: bool = False, zones: str = "full") -> dict:
+    """Run one small OCR pass and report text, score, and call count."""
+    rotated = image.rotate(rotation, expand=True) if rotation else image
+    prepared = preprocess_image_for_ocr(rotated, apply_threshold=threshold)
+    selected_zones = [("full", prepared)]
+
+    if zones == "top":
+        selected_zones = [("top_40", top_40_zone(prepared))]
+    elif zones == "all":
+        selected_zones = crop_ocr_zones(prepared)
+
+    text_parts = []
+    calls = 0
+    for zone_name, zone_image in selected_zones:
+        text_parts.append(f"\n--- OCR {zone_name} ---\n{pytesseract.image_to_string(zone_image)}")
+        calls += 1
+
+    text = "\n".join(text_parts)
+    return {
+        "text": text,
+        "orientation": f"{rotation}{'-threshold' if threshold else ''}",
+        "quality": ocr_quality_score(text, file_name),
+        "calls": calls,
+    }
+
+
+def ocr_fast_page(image: Image.Image, file_name: str) -> dict:
+    """Fast default OCR: one orientation, no threshold, full page only."""
+    result = ocr_single_image(image, file_name, rotation=0, threshold=False, zones="full")
+    result["mode"] = "fast"
+    return result
+
+
+def needs_number_zone_ocr(text: str, file_name: str) -> bool:
+    """Use header zones only when numbers are still missing."""
+    invoice_no, _, _ = choose_invoice_number(text, file_name)
+    order_no, _ = choose_order_number(text, file_name)
+    return not invoice_no and not order_no
+
+
+def ocr_deep_page(image: Image.Image, file_name: str, enable_rotation: bool = True, enable_threshold: bool = False) -> dict:
+    """
+    Deep OCR, but staged: full-page rotations first, zones only if number is missing.
+    """
+    rotations = [0, 90, 270, 180] if enable_rotation else [0]
+    best_result = {"text": "", "orientation": "0", "quality": 0, "calls": 0, "mode": "deep"}
+    total_calls = 0
+
+    for rotation in rotations:
+        result = ocr_single_image(image, file_name, rotation=rotation, threshold=False, zones="full")
+        total_calls += result["calls"]
+        if result["quality"] > best_result["quality"]:
+            best_result = {**result, "mode": "deep"}
+
+    if enable_threshold and best_result["quality"] < 80:
+        for rotation in rotations:
+            result = ocr_single_image(image, file_name, rotation=rotation, threshold=True, zones="full")
+            total_calls += result["calls"]
+            if result["quality"] > best_result["quality"]:
+                best_result = {**result, "mode": "deep-threshold"}
+
+    if needs_number_zone_ocr(best_result["text"], file_name):
+        result = ocr_single_image(image, file_name, rotation=0, threshold=False, zones="all")
+        total_calls += result["calls"]
+        combined_text = f"{best_result['text']}\n{result['text']}"
+        combined_quality = ocr_quality_score(combined_text, file_name)
+        if combined_quality >= best_result["quality"]:
+            best_result = {
+                "text": combined_text,
+                "orientation": f"{best_result['orientation']}; zones",
+                "quality": combined_quality,
+                "calls": result["calls"],
+                "mode": "deep-zones",
+            }
+
+    best_result["calls"] = total_calls
+    return best_result
+
+
+def default_processing_settings() -> dict:
+    """Default Streamlit-safe processing settings."""
+    return {
+        "processing_mode": "Balanced Mode",
+        "pdf_page_limit": "1",
+        "deep_scan_all_pdf_pages": False,
+        "enable_threshold_ocr": False,
+        "enable_rotation_ocr": True,
+    }
+
+
+def normalize_processing_settings(settings=None) -> dict:
+    """Merge partial settings with defaults."""
+    merged = default_processing_settings()
+    if settings:
+        merged.update(settings)
+    return merged
+
+
+def ocr_image_file_with_metadata(file_path: Path, settings=None, deep: bool = False) -> dict:
+    """Extract text from an image with staged OCR metadata."""
+    settings = normalize_processing_settings(settings)
+    image = Image.open(file_path)
+
+    if deep or settings["processing_mode"] == "Deep Mode":
+        result = ocr_deep_page(
+            image,
+            file_path.name,
+            enable_rotation=settings["enable_rotation_ocr"],
+            enable_threshold=settings["enable_threshold_ocr"] or settings["processing_mode"] == "Deep Mode",
+        )
+    else:
+        result = ocr_fast_page(image, file_path.name)
+
+    return {
+        "text": result["text"],
+        "orientation": str(result["orientation"]),
+        "quality": result["quality"],
+        "calls": result["calls"],
+        "mode": result["mode"],
+    }
+
+
+def ocr_image_file(file_path: Path) -> str:
+    """Extract text from a JPG, JPEG, or PNG image file."""
+    return ocr_image_file_with_metadata(file_path)["text"]
+
+
+def pdf_page_limit_to_int(settings: dict, deep: bool = False):
+    """Resolve PDF page limit from mode/settings."""
+    if settings.get("deep_scan_all_pdf_pages") or settings.get("pdf_page_limit") == "All":
+        return None
+
+    if not deep:
+        return 1
+
+    if settings["processing_mode"] == "Balanced Mode":
+        return min(int(settings.get("pdf_page_limit") or 1), 2)
+
+    return int(settings.get("pdf_page_limit") or 1)
+
+
+def ocr_pdf_file_with_metadata(file_path: Path, settings=None, deep: bool = False) -> dict:
+    """Convert only needed PDF pages and run staged OCR."""
+    settings = normalize_processing_settings(settings)
+    page_limit = pdf_page_limit_to_int(settings, deep=deep)
+    last_page = page_limit if page_limit is not None else None
+    dpi = 180 if not deep else 220
+    pages = convert_from_path(str(file_path), dpi=dpi, first_page=1, last_page=last_page)
+    page_text = []
+    orientations = []
+    quality_scores = []
+    total_calls = 0
+    modes = []
+
+    for page_number, page in enumerate(pages, start=1):
+        if deep or settings["processing_mode"] == "Deep Mode":
+            result = ocr_deep_page(
+                page,
+                file_path.name,
+                enable_rotation=settings["enable_rotation_ocr"],
+                enable_threshold=settings["enable_threshold_ocr"] or settings["processing_mode"] == "Deep Mode",
+            )
+        else:
+            result = ocr_fast_page(page, file_path.name)
+
+        page_text.append(result["text"])
+        orientations.append(f"p{page_number}:{result['orientation']}")
+        quality_scores.append(result["quality"])
+        total_calls += result["calls"]
+        modes.append(result["mode"])
+
+    return {
+        "text": "\n".join(page_text),
+        "orientation": "; ".join(orientations),
+        "quality": max(quality_scores) if quality_scores else 0,
+        "calls": total_calls,
+        "mode": "+".join(dict.fromkeys(modes)) if modes else "none",
+    }
+
+
+def ocr_pdf_file(file_path: Path) -> str:
+    """Convert each PDF page to an image and run OCR on every page."""
+    return ocr_pdf_file_with_metadata(file_path)["text"]
+
+
+def extract_text_with_metadata(file_path: Path, settings=None, deep: bool = False) -> dict:
+    """Choose the right OCR method and include orientation/quality metadata."""
+    extension = file_path.suffix.lower()
+
+    if extension == ".pdf":
+        return ocr_pdf_file_with_metadata(file_path, settings=settings, deep=deep)
+
+    return ocr_image_file_with_metadata(file_path, settings=settings, deep=deep)
+
+
+def extract_text(file_path: Path) -> str:
+    """Choose the right OCR method based on the file extension."""
+    return extract_text_with_metadata(file_path)["text"]
+
+
+# ---------------------------------------------------------------------------
+# Rule-based document understanding
+# ---------------------------------------------------------------------------
+
+DOCUMENT_RULES = {
+    "Purchase Invoice": [
+        "invoice",
+        "tax invoice",
+        "invoice no",
+        "invoice number",
+        "bill no",
+        "gstin",
+        "amount payable",
+    ],
+    "POD": [
+        "proof of delivery",
+        "pod",
+        "delivered",
+        "delivery challan",
+        "receiver signature",
+        "received by",
+        "goods received",
+    ],
+    "Purchase Order": [
+        "purchase order",
+        "po no",
+        "po number",
+        "p.o. no",
+        "order number",
+        "indent date",
+        "indent detail",
+        "supplier issue",
+        "buyer",
+        "vendor",
+        "order date",
+    ],
+}
+
+POD_RECEIVING_INDICATORS = [
+    "received by",
+    "has been received",
+    "received with thanks",
+    "received the goods",
+    "goods received",
+    "material received",
+    "items received",
+    "received in good condition",
+    "receiver signature",
+    "recipient signature",
+    "customer signature",
+    "receiver sign",
+    "hospital stamp",
+    "customer stamp",
+    "stamp",
+    "seal",
+    "acknowledged",
+    "acknowledgement",
+    "acknowledgment",
+    "delivery received",
+    "proof of delivery",
+]
+
+KNOWN_CUSTOMER_PATTERNS = [
+    ("Revolving Fund", r"\b(?:revolving\s+fund|hrf)\b"),
+    ("Tata Memorial Hospital", r"\b(?:tata\s+memorial|mahamana.*cancer|mpmmcc)\b"),
+    ("CGHS Wellness Center", r"\bcghs\s+wellness\s+cent(?:er|re)\b"),
+    ("AD Office", r"\bad\s+office\b"),
+    ("CGHS", r"\bcghs\b|\bcentral\s+government\s+health\s+scheme\b"),
+    ("KGMU", r"\bkgmu\b|\bking\s+george"),
+    ("KGMC", r"\bkgmc\b"),
+    ("SGPGI", r"\bsgpgi\b"),
+    ("PGI", r"\bpgi\b"),
+    ("GHL", r"\bghl\b"),
+    ("Yashoda", r"\byashoda\b"),
+    ("Max", r"\bmax\b"),
+    ("Medanta", r"\bmedanta\b"),
+]
+
+SUSPICIOUS_NUMBERS = {
+    "party",
+    "petrio1",
+    "petrio2",
+    "petri01",
+    "petri02",
+    "challan",
+    "order",
+    "number",
+    "date",
+    "action",
+    "finalissue",
+    "supplier",
+    "dnassociates",
+    "unknown",
+}
+
+PO_TITLE_PATTERNS = [
+    r"\bpurchase\s+order\b",
+    r"\bsupply\s+order\b",
+    r"\bhospital\s+order\b",
+    r"\border\s+copy\b",
+    r"\bsupply\s+order\s+no\.?\b",
+    r"\bpurchase\s+order\s+no\.?\b",
+    r"\bpo\s+no\.?\b",
+    r"\bp\.?\s*o\.?\s*no\.?\b",
+    r"\bwork\s+order\b",
+    r"\brate\s+contract\s+order\b",
+]
+
+PO_NUMBER_PATTERNS = [
+    r"\bKGMC\s*[/_\\-]\s*HRF\s*[/_\\-]\s*\d{2,6}\b",
+    r"\bPGI\s*[/_\\-]\s*HRF\s*[/_\\-]\s*Med\s*[-/_\\]?\s*\d{2,6}\s*[/_\\-]\s*\d{4}\s*[-/_\\]\s*\d{2}\s*[/_\\-]\s*\d{3,8}\b",
+    r"\bHRF\s*[/_\\-]\s*GPO\s*[:/_\\-]\s*\d{4}\s*[/_\\-]\s*\d{3,8}\b",
+    r"\bGPO\s*[:/_\\-]\s*\d{4}\s*[/_\\-]\s*\d{3,8}\b",
+    r"\b242604\d{3,8}\b",
+    r"\bD?262000\d{6,}\b",
+    r"\b261000\d{6,}\b",
+]
+
+DN_INVOICE_PATTERNS = [
+    r"\b(?:DN|DNI|ON)\s*[/_\\\-\s]?\s*(\d{2})\s*[-/_\\\s]\s*(\d{2})\s*[-/_\\\s]\s*(\d{3,5})\b",
+]
+
+GENERAL_INVOICE_PATTERNS = [
+    r"\b(?:invoice|inv)\s*(?:no\.?|number\.?|#)\s*[:\-#]?\s*([A-Z0-9][A-Z0-9:\/\-_]{2,40})",
+    r"\binvoice\s*sr\.?\s*no\.?\s*[:\-#]?\s*([A-Z0-9][A-Z0-9:\/\-_]{2,40})",
+    r"\btax\s*invoice\s*no\.?\s*[:\-#]?\s*([A-Z0-9][A-Z0-9:\/\-_]{2,40})",
+    r"\bbill\s*(?:no\.?|number\.?|#)\s*[:\-#]?\s*([A-Z0-9][A-Z0-9:\/\-_]{2,40})",
+]
+
+SUPPLIER_INVOICE_PATTERNS = [
+    r"\bSD\d{8,14}\b",
+    r"\bSI\d{8,14}\b",
+]
+
+TEMPLATE_PATTERNS = {
+    "DN Associates Invoice / DN POD": [
+        r"\bdn\s*associates\b",
+        r"\bdnassociates\b",
+        r"\bdn\s*associates\s+india\s+pvt",
+        r"\btax\s+invoice\b",
+        r"\binvoice\s+no\b",
+        r"\bgstin\b",
+        r"\bhsn\s*/?\s*sac\b",
+        r"\bbill\s+to\b",
+        r"\bship\s+to\b",
+    ],
+    "CGHS / AD Office Supplier Issue Desk": [
+        r"\bsupplier\s+issue\s+desk\b",
+        r"\bcentral\s+government\s+health\s+scheme\b",
+        r"\bcghs\b",
+        r"\bad\s+office\b",
+        r"\bministry\s+of\s+health\b",
+        r"\bpatient\s+wise\s+indent\s+detail",
+        r"\border\s+number\b",
+        r"\bindent\s+date\b",
+        r"\bfinal\s+issue\b",
+        r"\bsupplied\s+details\s+cart\b",
+        r"\bdelivery\s+location\b",
+        r"\bmsd\s+distribution\s+counter\b",
+    ],
+    "Sun Pharma Distributor Invoice": [
+        r"\bsun\s+pharma\s+distributors\s+ltd\b",
+        r"\boriginal\s+for\s+buyer\b",
+        r"\btax\s+invoice\s+no\b",
+        r"\bSD\d{8,14}\b",
+        r"\bcustomer\s+name\s*:\s*d\s*n\s+associates\b",
+        r"\brecipient\b",
+        r"\bbilled\s+to\b",
+        r"\bconsignee\b",
+        r"\bshipped\s+to\b",
+    ],
+    "Alembic Supplier Invoice": [
+        r"\balembic\s+pharmaceuticals\s+limited\b",
+        r"\balembic\b",
+        r"\binvoice\s+sr\.?\s*no\b",
+        r"\bSI\d{8,14}\b",
+        r"\bship\s+to\s+d\s*n\s+associates\b",
+        r"\bbill\s+to\s+d\s*n\s+associates\b",
+    ],
+    "Hospital Order / HRF / GPO": [
+        r"\bpurchase\s+order\b",
+        r"\bsupply\s+order\b",
+        r"\bhospital\s+order\b",
+        r"\border\s+copy\b",
+        r"\bhrf\b",
+        r"\bkgmc\s*/?\s*hrf\b",
+        r"\bpgi\s*/?\s*hrf\b",
+        r"\bpgi\s*/?\s*hrf\s*/?\s*med\b",
+        r"\bhrf\s*/?\s*gpo\b",
+        r"\bgpo\s*:",
+        r"\brate\s+contract\s+order\b",
+        r"\bwork\s+order\b",
+    ],
+    "Numeric Hospital / Corporate PO": [
+        r"\b261000\d{6,}\b",
+        r"\b262000\d{6,}\b",
+        r"\bD262\d{6,}\b",
+        r"\border\s+number\b",
+        r"\bpurchase\s+order\b",
+        r"\bsupply\s+order\b",
+    ],
+    "Generic Supplier Invoice": [
+        r"\btax\s+invoice\b",
+        r"\binvoice\s+no\b",
+        r"\binv\s+no\b",
+        r"\binvoice\s+sr\.?\s*no\b",
+        r"\bgstin\b",
+        r"\bhsn\b",
+        r"\bcgst\b",
+        r"\bsgst\b",
+        r"\bigst\b",
+        r"\btaxable\b",
+        r"\boriginal\s+for\s+(?:buyer|recipient)\b",
+    ],
+}
+
+
+def filename_search_text(file_name: str) -> str:
+    """Make file names searchable as if separators were spaces/slashes."""
+    stem = Path(file_name).stem
+    return re.sub(r"[_]+", "/", stem)
+
+
+def normalize_extracted_number(value: str) -> str:
+    """Clean OCR/file-name number fragments without making them file-safe yet."""
+    value = re.sub(r"\s+", "", value or "")
+    value = value.strip(":-#.,_ ")
+    return value
+
+
+def canonical_dn_invoice(year_a: str, year_b: str, serial: str) -> str:
+    """Convert DN/DNI/ON invoice variants to the company DN invoice format."""
+    return f"DN/{year_a}-{year_b}/{serial}"
+
+
+def dn_invoice_sort_key(invoice_no: str) -> tuple[int, int]:
+    """Prefer complete-looking DN invoice candidates."""
+    match = re.search(r"/(\d{3,5})$", invoice_no)
+    serial_length = len(match.group(1)) if match else 0
+    return serial_length, len(invoice_no)
+
+
+def find_dn_invoice_candidates(text: str) -> list[str]:
+    """Find DN-style invoice numbers in OCR text or file names."""
+    candidates = []
+    for pattern in DN_INVOICE_PATTERNS:
+        for match in re.finditer(pattern, text or "", flags=re.IGNORECASE):
+            year_a, year_b, serial = match.groups()
+            candidates.append(canonical_dn_invoice(year_a, year_b, serial))
+
+    return sorted(set(candidates), key=dn_invoice_sort_key, reverse=True)
+
+
+def find_general_invoice_candidates(text: str) -> list[str]:
+    """Find non-DN invoice numbers using invoice labels."""
+    candidates = []
+    for pattern in SUPPLIER_INVOICE_PATTERNS:
+        for match in re.finditer(pattern, text or "", flags=re.IGNORECASE):
+            candidates.append(match.group(0).upper())
+
+    for pattern in GENERAL_INVOICE_PATTERNS:
+        for match in re.finditer(pattern, text or "", flags=re.IGNORECASE):
+            candidate = normalize_extracted_number(match.group(1))
+            if candidate and not is_suspicious_number(candidate):
+                candidates.append(candidate.upper() if re.match(r"^(?:SD|SI)\d+", candidate, flags=re.IGNORECASE) else candidate)
+
+    return candidates
+
+
+def choose_invoice_number(ocr_text: str, file_name: str) -> tuple[str, str, str]:
+    """
+    Choose the best invoice number and report its source.
+
+    File-name DN numbers are preferred when they are clearer than OCR, because
+    previous app runs may already have captured the complete number.
+    """
+    file_text = filename_search_text(file_name)
+    file_dn_candidates = find_dn_invoice_candidates(file_text)
+    ocr_dn_candidates = find_dn_invoice_candidates(ocr_text)
+
+    if file_dn_candidates and ocr_dn_candidates:
+        best_file = file_dn_candidates[0]
+        best_ocr = ocr_dn_candidates[0]
+        file_serial = best_file.rsplit("/", 1)[-1]
+        ocr_serial = best_ocr.rsplit("/", 1)[-1]
+
+        if best_file == best_ocr:
+            return best_ocr, "OCR+FileName", ""
+
+        if file_serial.startswith(ocr_serial) and len(file_serial) > len(ocr_serial):
+            return best_file, "OCR+FileName", f"Corrected truncated OCR invoice number {best_ocr} using file name"
+
+        return best_file, "FileName", f"Used file-name invoice number instead of OCR value {best_ocr}"
+
+    if file_dn_candidates:
+        return file_dn_candidates[0], "FileName", "Invoice number found in file name"
+
+    if ocr_dn_candidates:
+        return ocr_dn_candidates[0], "OCR", ""
+
+    general_ocr = find_general_invoice_candidates(ocr_text)
+    if general_ocr:
+        return general_ocr[0], "OCR", ""
+
+    general_file = find_general_invoice_candidates(file_text)
+    if general_file:
+        return general_file[0], "FileName", "Invoice number found in file name"
+
+    return "", "", ""
+
+
+def is_suspicious_number(value: str) -> bool:
+    """Reject obvious OCR words that are not real document numbers."""
+    cleaned = re.sub(r"[^A-Za-z0-9]", "", value or "").lower()
+
+    if cleaned in SUSPICIOUS_NUMBERS:
+        return True
+
+    return bool(re.fullmatch(r"[A-Za-z]{3,}", cleaned)) and not cleaned.startswith(("dn", "dni", "inv", "kgmc", "pgi", "gpo"))
+
+
+def detect_po_indicators(text: str, file_name: str) -> tuple[bool, str]:
+    """Detect strong Purchase Order / Hospital Order / Supply Order signals."""
+    combined_text = f"{text}\n{file_name}\n{filename_search_text(file_name)}"
+    found = []
+
+    for pattern in PO_TITLE_PATTERNS + PO_NUMBER_PATTERNS:
+        match = re.search(pattern, combined_text, flags=re.IGNORECASE)
+        if match:
+            found.append(match.group(0).strip())
+
+    return bool(found), "; ".join(dict.fromkeys(found))
+
+
+def detect_template(text: str, file_name: str) -> tuple[str, str, int]:
+    """
+    Detect known document templates before generic classification.
+
+    The template layer is intentionally conservative: it requires multiple
+    indicators for text-heavy templates, or a strong number pattern for order
+    and supplier invoice templates.
+    """
+    combined_text = f"{text}\n{file_name}\n{filename_search_text(file_name)}"
+    template_scores = {}
+    template_hits = {}
+
+    for template_name, patterns in TEMPLATE_PATTERNS.items():
+        hits = []
+        for pattern in patterns:
+            match = re.search(pattern, combined_text, flags=re.IGNORECASE | re.DOTALL)
+            if match:
+                hits.append(match.group(0).strip())
+
+        template_scores[template_name] = len(hits)
+        template_hits[template_name] = "; ".join(dict.fromkeys(hits))
+
+    cghs_specific = re.search(
+        r"\bsupplier\s+issue\s+desk\b|\bpatient\s+wise\s+indent\b|\bfinal\s+issue\b|"
+        r"\bsupplied\s+details\s+cart\b|\bmsd\s+distribution\s+counter\b|\bad\s+office\b|"
+        r"\b242604\d{3,8}\b",
+        combined_text,
+        flags=re.IGNORECASE | re.DOTALL,
+    )
+    cghs_order_filename = re.search(r"\bcghs\b.*\border\b|\border\b.*\bcghs\b", file_name, flags=re.IGNORECASE) is not None
+    if (template_scores["CGHS / AD Office Supplier Issue Desk"] >= 2 and cghs_specific) or cghs_order_filename:
+        return "CGHS / AD Office Supplier Issue Desk", template_hits["CGHS / AD Office Supplier Issue Desk"], 100
+
+    if template_scores["Sun Pharma Distributor Invoice"] >= 2 or re.search(r"\bSD\d{8,14}\b", combined_text, flags=re.IGNORECASE):
+        return "Sun Pharma Distributor Invoice", template_hits["Sun Pharma Distributor Invoice"], 95
+
+    if template_scores["Alembic Supplier Invoice"] >= 2 or re.search(r"\bSI\d{8,14}\b", combined_text, flags=re.IGNORECASE):
+        return "Alembic Supplier Invoice", template_hits["Alembic Supplier Invoice"], 95
+
+    if re.search(r"\b(?:D?262000|261000)\d{6,}\b", combined_text, flags=re.IGNORECASE):
+        return "Numeric Hospital / Corporate PO", template_hits["Numeric Hospital / Corporate PO"], 85
+
+    hospital_strong = re.search(
+        r"\bpurchase\s+order\b|\bsupply\s+order\b|\bhospital\s+order\b|\border\s+copy\b|"
+        r"\bwork\s+order\b|\brate\s+contract\s+order\b|\bPGI\s*[/_\\-]\s*HRF|"
+        r"\bHRF\s*[/_\\-]\s*GPO|\bGPO\s*:",
+        combined_text,
+        flags=re.IGNORECASE,
+    )
+    if template_scores["Hospital Order / HRF / GPO"] >= 2 and hospital_strong:
+        return "Hospital Order / HRF / GPO", template_hits["Hospital Order / HRF / GPO"], 90
+
+    has_dn_associates_name = re.search(r"\bdn\s*associates\b|\bdnassociates\b", combined_text, flags=re.IGNORECASE) is not None
+    has_dn_invoice_number = bool(find_dn_invoice_candidates(combined_text))
+    if (has_dn_associates_name and template_scores["DN Associates Invoice / DN POD"] >= 2) or has_dn_invoice_number:
+        return "DN Associates Invoice / DN POD", template_hits["DN Associates Invoice / DN POD"], 90
+
+    if template_scores["Generic Supplier Invoice"] >= 4:
+        return "Generic Supplier Invoice", template_hits["Generic Supplier Invoice"], 80
+
+    return "Unknown", "", 0
+
+
+def detect_invoice_indicator(text: str) -> tuple[bool, str]:
+    """Detect invoice structure from the full OCR text."""
+    lowered_text = text.lower()
+    invoice_keywords = [
+        "tax invoice",
+        "invoice no",
+        "inv no",
+        "gstin",
+        "hsn/sac",
+        "hsn\\sac",
+        "cgst",
+        "sgst",
+        "igst",
+        "taxable",
+        "total amount",
+        "bill to",
+        "ship to",
+        "original for buyer",
+        "original for recipient",
+        "invoice sr.no",
+    ]
+    found = [keyword for keyword in invoice_keywords if keyword in lowered_text]
+    return bool(found), "; ".join(found)
+
+
+def is_dn_invoice_number(invoice_no: str) -> bool:
+    """Return True when the extracted invoice number starts with DN."""
+    invoice_no = (invoice_no or "").strip()
+    return re.match(r"^DN(?:[\s:/\\_-]|\d)", invoice_no, flags=re.IGNORECASE) is not None
+
+
+def is_invoice_like_text(text: str) -> bool:
+    """Detect invoice structure anywhere on the OCR text."""
+    lowered_text = text.lower()
+    invoice_signals = [
+        "tax invoice",
+        "gst invoice",
+        "invoice no",
+        "invoice number",
+        "inv no",
+        "gstin",
+        "cgst",
+        "sgst",
+        "taxable",
+        "irn no",
+        "ack no",
+    ]
+    return any(signal in lowered_text for signal in invoice_signals)
+
+
+def has_receiving_confirmation(text: str) -> bool:
+    """Detect customer receiving confirmation, stamp, signature, or acknowledgement."""
+    lowered_text = text.lower()
+
+    if any(indicator in lowered_text for indicator in POD_RECEIVING_INDICATORS):
+        return True
+
+    receiving_patterns = [
+        r"\breceiv(?:ed|ing)\b.{0,40}\b(?:goods|material|item|stock|qty|quantity|signature|sign|stamp|seal)\b",
+        r"\b(?:goods|material|item|stock|qty|quantity)\b.{0,40}\breceiv(?:ed|ing)\b",
+        r"\b(?:drug|drugs|medicine|medicines|product|products)\b.{0,80}\b(?:good\s+condition|receiv(?:ed|ing))\b",
+        r"\bhas\s+been\s+receiv(?:ed|ing)\b",
+        r"\b(?:signed|signature|stamp|seal)\b.{0,40}\b(?:customer|hospital|receiver|recipient)\b",
+        r"\b(?:customer|hospital|receiver|recipient)\b.{0,40}\b(?:signed|signature|stamp|seal)\b",
+    ]
+    return any(re.search(pattern, lowered_text, flags=re.IGNORECASE | re.DOTALL) for pattern in receiving_patterns)
+
+
+def detect_pod_indicator(text: str, invoice_no: str, file_name: str) -> tuple[bool, str]:
+    """Detect POD evidence after PO detection has had priority."""
+    combined_text = f"{text}\n{file_name}\n{filename_search_text(file_name)}"
+
+    if is_dn_invoice_number(invoice_no):
+        return True, "DN/DNI/ON invoice number"
+
+    file_text = filename_search_text(file_name)
+    if find_dn_invoice_candidates(file_text) and is_invoice_like_text(text):
+        return True, "DN invoice number in file name with invoice-like OCR"
+
+    has_dn_associates_format = re.search(r"\bdn\s*associates\b|\bdnassociates\b", combined_text, flags=re.IGNORECASE) is not None
+    if has_dn_associates_format and is_invoice_like_text(text) and has_receiving_confirmation(text):
+        return True, "DN Associates invoice-like document with receiving confirmation"
+
+    return False, ""
+
+
+def classify_document(text: str, file_name: str, invoice_no: str) -> dict:
+    """
+    Classify a document using the business priority order.
+
+    Priority:
+    1. Purchase Order / Hospital Order / Supply Order
+    2. POD
+    3. Purchase Invoice
+    4. Unknown
+    """
+    template_name, template_indicator, template_score = detect_template(text, file_name)
+    po_found, po_indicator = detect_po_indicators(text, file_name)
+    invoice_found, invoice_indicator = detect_invoice_indicator(text)
+    pod_found, pod_indicator = detect_pod_indicator(text, invoice_no, file_name)
+    remarks = []
+
+    base_result = {
+        "template": template_name,
+        "template_indicator": template_indicator,
+    }
+
+    if template_name == "CGHS / AD Office Supplier Issue Desk":
+        return {
+            **base_result,
+            "document_type": "Purchase Order",
+            "type_score": 55,
+            "rule": f"CGHS/Supplier Issue Desk template: {template_indicator}",
+            "po_indicator": template_indicator or po_indicator,
+            "pod_indicator": pod_indicator,
+            "invoice_indicator": invoice_indicator,
+            "remarks": remarks,
+        }
+
+    if template_name in {"Sun Pharma Distributor Invoice", "Alembic Supplier Invoice"}:
+        return {
+            **base_result,
+            "document_type": "Purchase Invoice",
+            "type_score": 55,
+            "rule": f"Supplier invoice template: {template_name}",
+            "po_indicator": po_indicator,
+            "pod_indicator": pod_indicator,
+            "invoice_indicator": template_indicator or invoice_indicator,
+            "remarks": remarks,
+        }
+
+    if template_name == "DN Associates Invoice / DN POD" and pod_found:
+        return {
+            **base_result,
+            "document_type": "POD",
+            "type_score": 55,
+            "rule": f"DN Associates invoice/POD template: {pod_indicator}",
+            "po_indicator": po_indicator,
+            "pod_indicator": pod_indicator,
+            "invoice_indicator": invoice_indicator or template_indicator,
+            "remarks": remarks,
+        }
+
+    if template_name in {"Hospital Order / HRF / GPO", "Numeric Hospital / Corporate PO"}:
+        if pod_found:
+            remarks.append("Classification conflict: order template + POD indicator; order template selected")
+        return {
+            **base_result,
+            "document_type": "Purchase Order",
+            "type_score": 55,
+            "rule": f"Order template: {template_name}",
+            "po_indicator": template_indicator or po_indicator,
+            "pod_indicator": pod_indicator,
+            "invoice_indicator": invoice_indicator,
+            "remarks": remarks,
+        }
+
+    if po_found:
+        if pod_found:
+            remarks.append("Classification conflict: PO indicators + POD indicators; PO selected by priority")
+        if invoice_found:
+            remarks.append("Classification conflict: PO indicators + invoice indicators; PO selected by priority")
+
+        return {
+            **base_result,
+            "document_type": "Purchase Order",
+            "type_score": 45,
+            "rule": f"Purchase Order priority rule: {po_indicator}",
+            "po_indicator": po_indicator,
+            "pod_indicator": pod_indicator,
+            "invoice_indicator": invoice_indicator,
+            "remarks": remarks,
+        }
+
+    if pod_found:
+        return {
+            **base_result,
+            "document_type": "POD",
+            "type_score": 45,
+            "rule": f"POD rule: {pod_indicator}",
+            "po_indicator": "",
+            "pod_indicator": pod_indicator,
+            "invoice_indicator": invoice_indicator,
+            "remarks": remarks,
+        }
+
+    if template_name == "Generic Supplier Invoice":
+        return {
+            **base_result,
+            "document_type": "Purchase Invoice",
+            "type_score": 45,
+            "rule": f"Generic supplier invoice template: {template_indicator}",
+            "po_indicator": "",
+            "pod_indicator": "",
+            "invoice_indicator": template_indicator or invoice_indicator,
+            "remarks": remarks,
+        }
+
+    if invoice_found:
+        return {
+            **base_result,
+            "document_type": "Purchase Invoice",
+            "type_score": 45,
+            "rule": f"Purchase Invoice rule: {invoice_indicator}",
+            "po_indicator": "",
+            "pod_indicator": "",
+            "invoice_indicator": invoice_indicator,
+            "remarks": remarks,
+        }
+
+    return {
+        **base_result,
+        "document_type": "Unknown",
+        "type_score": 0,
+        "rule": "No strong PO, POD, or invoice indicator found",
+        "po_indicator": "",
+        "pod_indicator": "",
+        "invoice_indicator": "",
+        "remarks": remarks,
+    }
+
+
+def identify_document_type(text: str, file_name: str = "", invoice_no: str = "") -> tuple[str, int, str]:
+    """Compatibility wrapper used by quick tests and older code paths."""
+    if not invoice_no:
+        invoice_no, _, _ = choose_invoice_number(text, file_name)
+    classification = classify_document(text, file_name, invoice_no)
+    return classification["document_type"], classification["type_score"], classification["rule"]
+
+
+def first_regex_match(patterns: list[str], text: str) -> str:
+    """Return the first useful value found by a list of regex patterns."""
+    for pattern in patterns:
+        for match in re.finditer(pattern, text, flags=re.IGNORECASE):
+            value = match.group(1).strip()
+            value = re.sub(r"\s+", " ", value)
+            value = value.strip(":-#., ")
+
+            if value and value.lower() not in {"order", "no", "number", "date", "invoice", "po", "p.o", "challan"}:
+                return value
+
+    return ""
+
+
+def extract_invoice_number(text: str) -> str:
+    """Extract likely invoice number using common invoice labels."""
+    invoice_no, _, _ = choose_invoice_number(text, "")
+    return invoice_no
+
+
+def extract_po_number(text: str) -> str:
+    """Extract likely purchase order number using PO labels."""
+    patterns = [
+        r"\bpgi\s*[/_\\-]\s*hrf\s*[/_\\-]\s*med\s*[-/_\\]?\s*\d{2,6}\s*[/_\\-]\s*\d{4}\s*[-/_\\]\s*\d{2}\s*[/_\\-]\s*\d{3,8}\b",
+        r"\bkgmc\s*[/_\\-]\s*hrf\s*[/_\\-]\s*\d{2,6}\b",
+        r"\bhrf\s*[/_\\-]\s*gpo\s*[:/_\\-]\s*\d{4}\s*[/_\\-]\s*\d{3,8}\b",
+        r"\bgpo\s*[:/_\\-]\s*\d{4}\s*[/_\\-]\s*\d{3,8}\b",
+        r"\border\s*(?:no\.?|number)?\s*[:\-#,]?\s*(242604\d{3,8})\b",
+        r"\b242604\d{3,8}\b",
+        r"\bd?262000\d{6,}\b",
+        r"\b261000\d{6,}\b",
+        r"\border\s*number\s+order\s*no\.?,?\s*([A-Z0-9][A-Z0-9:\/\-_]{2,40})",
+        r"\bpurchase\s*order\s*(?:no\.?|number\.?|#)\s*[:\-#]?\s*([A-Z0-9][A-Z0-9:\/\-_]{2,40})",
+        r"\bsupply\s*order\s*(?:no\.?|number\.?|#)\s*[:\-#]?\s*([A-Z0-9][A-Z0-9:\/\-_]{2,40})",
+        r"\bhospital\s*order\s*(?:no\.?|number\.?|#)?\s*[:\-#]?\s*([A-Z0-9][A-Z0-9:\/\-_]{2,40})",
+        r"\bwork\s*order\s*(?:no\.?|number\.?|#)?\s*[:\-#]?\s*([A-Z0-9][A-Z0-9:\/\-_]{2,40})",
+        r"\b(?:po|p\.o\.)\s*(?:no\.?|number\.?|#)\s*[:\-#]?\s*([A-Z0-9][A-Z0-9:\/\-_]{2,40})",
+        r"\bpurchase\s*order\s*[:\-#]\s*([A-Z0-9][A-Z0-9:\/\-_]{2,40})",
+        r"\border\s*(?:no\.?|number\.?|ne)\s*[:\-#,]?\s*([A-Z0-9][A-Z0-9:\/\-_]{2,40})",
+    ]
+    for pattern in patterns:
+        match = re.search(pattern, text or "", flags=re.IGNORECASE)
+        if match:
+            value = match.group(1) if match.groups() else match.group(0)
+            value = canonical_order_number(value)
+            if value and not is_suspicious_number(value):
+                return value
+
+    return ""
+
+
+def extract_order_number(text: str) -> str:
+    """Extract likely order/delivery number from PDCN, order, or delivery labels."""
+    patterns = [
+        r"\border\s*number\s+order\s*no\.?,?\s*([A-Z0-9][A-Z0-9:\/\-_]{2,40})",
+        r"\border\s*(?:no\.?|number\.?|#)\s*[:\-#,]?\s*([A-Z0-9][A-Z0-9:\/\-_]{2,40})",
+        r"\border\s*[:\-#]\s*([A-Z0-9][A-Z0-9:\/\-_]{2,40})",
+        r"\bdelivery\s*(?:no\.?|number\.?|#)\s*[:\-#]?\s*([A-Z0-9][A-Z0-9:\/\-_]{2,40})",
+        r"\bchallan\s*(?:no\.?|number\.?|#)\s*[:\-#]?\s*([A-Z0-9][A-Z0-9:\/\-_]{2,40})",
+        r"\b(?:pdcn|dc)\s*(?:no\.?|number\.?|#)?\s*[:\-#]?\s*([A-Z0-9][A-Z0-9:\/\-_]{2,40})",
+        r"\bdn\s*(?:no\.?|number\.?|#)\s*[:\-#]?\s*([A-Z0-9][A-Z0-9:\/\-_]{2,40})",
+    ]
+    order_no = first_regex_match(patterns, text)
+    return canonical_order_number(order_no)
+
+
+def canonical_order_number(value: str) -> str:
+    """Normalize order numbers from OCR/file names while preserving meaning."""
+    value = normalize_extracted_number(value)
+    if not value:
+        return ""
+
+    value = re.sub(r"(?i)^orderno", "", value)
+    value = re.sub(r"(?i)^purchaseorder", "", value)
+    value = value.strip(":-#.,_ ")
+
+    upper_value = value.upper()
+    upper_value = re.sub(r"KGMC[/_\\-]HRF[/_\\-]", "KGMC/HRF/", upper_value)
+    upper_value = re.sub(r"PGI[/_\\-]HRF[/_\\-]MED[/_\\-]?", "PGI/HRF/Med-", upper_value, flags=re.IGNORECASE)
+    upper_value = re.sub(r"HRF[/_\\-]GPO[:/_\\-]", "HRF/GPO:", upper_value)
+    upper_value = re.sub(r"GPO[:/_\\-]", "GPO:", upper_value)
+    return upper_value
+
+
+def choose_order_number(ocr_text: str, file_name: str) -> tuple[str, str]:
+    """Prefer file-name order numbers when OCR is missing or noisy."""
+    file_text = filename_search_text(file_name)
+    file_order = extract_po_number(file_text) or extract_order_number(file_text)
+    ocr_order = extract_po_number(ocr_text) or extract_order_number(ocr_text)
+
+    if file_order and ocr_order:
+        if file_order == ocr_order:
+            return ocr_order, "OCR+FileName"
+        return file_order, "FileName"
+
+    if file_order:
+        return file_order, "FileName"
+
+    if ocr_order:
+        return ocr_order, "OCR"
+
+    return "", ""
+
+
+def extract_date(text: str) -> str:
+    """Extract and normalize a likely document date."""
+    date_patterns = [
+        r"\b(\d{1,2}/\d{1,2}/\d{2,4})\b",
+        r"\b(\d{1,2}-\d{1,2}-\d{2,4})\b",
+        r"\b(\d{1,2}\.\d{1,2}\.\d{2,4})\b",
+        r"\b(\d{4}/\d{1,2}/\d{1,2})\b",
+        r"\b(\d{4}-\d{1,2}-\d{1,2})\b",
+        r"\b(\d{4}\.\d{1,2}\.\d{1,2})\b",
+        r"\b(\d{1,2}\s+(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec)[a-z]*\s+\d{2,4})\b",
+    ]
+
+    raw_date = first_regex_match(date_patterns, text)
+    if not raw_date:
+        return ""
+
+    known_formats = [
+        "%d/%m/%Y",
+        "%d-%m-%Y",
+        "%d.%m.%Y",
+        "%d/%m/%y",
+        "%d-%m-%y",
+        "%d.%m.%y",
+        "%Y/%m/%d",
+        "%Y-%m-%d",
+        "%Y.%m.%d",
+        "%d %b %Y",
+        "%d %B %Y",
+        "%d %b %y",
+        "%d %B %y",
+    ]
+
+    for date_format in known_formats:
+        try:
+            parsed = datetime.strptime(raw_date, date_format)
+            return parsed.strftime("%Y-%m-%d")
+        except ValueError:
+            continue
+
+    return raw_date
+
+
+def extract_customer_name(text: str) -> str:
+    """
+    Extract a likely customer or hospital name.
+
+    OCR varies a lot by document design, so this intentionally uses simple
+    labels first and then falls back to a line containing 'hospital'.
+    """
+    for customer_name, pattern in KNOWN_CUSTOMER_PATTERNS:
+        if re.search(pattern, text or "", flags=re.IGNORECASE | re.DOTALL):
+            return customer_name
+
+    patterns = [
+        r"\b(?:customer\s*name|hospital\s*name|bill\s*to|ship\s*to|consignee|customer|hospital)\s*[:\-]?\s*([A-Za-z0-9 &.,()\/\-]{3,80})",
+    ]
+    customer = first_regex_match(patterns, text)
+
+    if customer:
+        return clean_customer_name(customer)
+
+    for line in text.splitlines():
+        clean_line = line.strip()
+        if "hospital" in clean_line.lower() and len(clean_line) <= 80:
+            return clean_customer_name(clean_line)
+
+    return ""
+
+
+def clean_customer_name(customer: str) -> str:
+    """Remove extra words and punctuation from the extracted customer value."""
+    customer = re.sub(r"\s+", " ", customer).strip()
+    customer = re.sub(r"\b(?:i\.ac\.in|bac|inv|tied|ont|final\s+issue|supplier|action|delivery\s+location)\b", " ", customer, flags=re.IGNORECASE)
+    customer = re.sub(r"\S+@\S+", " ", customer)
+    customer = re.sub(r"[^A-Za-z0-9 &.,()\/\-]", " ", customer)
+    customer = re.sub(r"\s+", " ", customer).strip()
+    customer = re.split(r"\b(?:date|invoice|po|order|gstin|phone|mobile)\b", customer, flags=re.IGNORECASE)[0]
+    customer = customer.strip(":-#., ")
+    return customer if len(customer) >= 3 else ""
+
+
+def choose_primary_number(document_type: str, order_no: str, invoice_no: str, po_no: str) -> str:
+    """Pick the best number for the renamed file based on document type."""
+    if document_type == "POD":
+        return invoice_no
+
+    if document_type == "Purchase Invoice":
+        return invoice_no
+
+    if document_type == "Purchase Order":
+        return po_no or order_no
+
+    return invoice_no or po_no or order_no
+
+
+def calculate_confidence(
+    document_type: str,
+    type_score: int,
+    primary_number: str,
+    extracted_date: str,
+    customer: str,
+    template_name: str = "Unknown",
+    number_source: str = "",
+    ocr_quality: int = 0,
+    has_conflict: bool = False,
+) -> int:
+    """Calculate conservative V3 confidence from template, number, OCR, and conflict."""
+    if document_type == "Unknown":
+        return 0
+
+    confidence = type_score
+
+    if template_name and template_name != "Unknown":
+        confidence += 30
+    else:
+        confidence += 15
+
+    if primary_number:
+        confidence += 25
+
+    if number_source == "OCR+FileName":
+        confidence += 15
+    elif number_source in {"OCR", "FileName", "Manual"}:
+        confidence += 10
+
+    if ocr_quality >= 180:
+        confidence += 5
+    elif ocr_quality < 40:
+        confidence -= 15
+
+    if has_conflict:
+        confidence -= 15
+
+    return max(0, min(confidence, 100))
+
+
+# ---------------------------------------------------------------------------
+# File naming and movement
+# ---------------------------------------------------------------------------
+
+def safe_filename_part(value: str, fallback: str) -> str:
+    """Make extracted text safe for use in a Windows file name."""
+    if not value:
+        value = fallback
+
+    value = re.sub(r"[<>:\"/\\|?*]", "_", value)
+    value = re.sub(r"[\s\-]+", "_", value)
+    value = re.sub(r"\s+", "_", value)
+    value = re.sub(r"_+", "_", value)
+    return value.strip("_.")[:60] or fallback
+
+
+def build_new_filename(
+    document_type: str,
+    invoice_no: str,
+    order_no: str,
+    po_no: str,
+    customer: str,
+    extension: str,
+) -> str:
+    """Create the final file name using the updated business convention."""
+    if document_type == "POD":
+        invoice_part = safe_filename_part(invoice_no, "NoInvoice")
+        return f"{invoice_part}_POD{extension.lower()}"
+
+    if document_type == "Purchase Invoice":
+        invoice_part = safe_filename_part(invoice_no, "NoInvoice")
+        return f"{invoice_part}_PI{extension.lower()}"
+
+    if document_type == "Purchase Order":
+        number_part = safe_filename_part(po_no or order_no, "NoOrder")
+        customer_part = safe_filename_part(customer, "UnknownCustomer")
+        return f"{number_part}_{customer_part}_PO{extension.lower()}"
+
+    return f"ReviewRequired_{safe_filename_part(invoice_no or po_no or order_no, 'NoNumber')}{extension.lower()}"
+
+
+def unique_destination_path(folder: Path, filename: str) -> Path:
+    """Avoid overwriting files when two documents produce the same name."""
+    destination = folder / filename
+
+    if not destination.exists():
+        return destination
+
+    stem = destination.stem
+    suffix = destination.suffix
+    counter = 2
+
+    while True:
+        candidate = folder / f"{stem}_{counter}{suffix}"
+        if not candidate.exists():
+            return candidate
+        counter += 1
+
+
+def backup_original(file_path: Path) -> Path:
+    """Copy the original file into the backup folder before moving it."""
+    backup_path = unique_destination_path(BACKUP_DIR, file_path.name)
+    shutil.copy2(file_path, backup_path)
+    return backup_path
+
+
+def cache_key_for_file(file_path: Path, settings: dict) -> str:
+    """Create a cache key from file identity and processing settings."""
+    stat = file_path.stat()
+    payload = {
+        "file_name": file_path.name,
+        "size": stat.st_size,
+        "mtime": stat.st_mtime,
+        "settings": normalize_processing_settings(settings),
+    }
+    return hashlib.sha256(json.dumps(payload, sort_keys=True).encode("utf-8")).hexdigest()
+
+
+def load_cached_analysis(file_path: Path, settings: dict):
+    """Load cached OCR/classification result if available."""
+    cache_path = CACHE_DIR / f"{cache_key_for_file(file_path, settings)}.json"
+    if not cache_path.exists():
+        return None
+
+    try:
+        return json.loads(cache_path.read_text(encoding="utf-8"))
+    except Exception:
+        return None
+
+
+def save_cached_analysis(file_path: Path, settings: dict, result: dict, ocr_text: str) -> None:
+    """Save OCR text and analysis for repeated review without rerunning OCR."""
+    CACHE_DIR.mkdir(parents=True, exist_ok=True)
+    cache_path = CACHE_DIR / f"{cache_key_for_file(file_path, settings)}.json"
+    payload = {"result": result, "ocr_text": ocr_text}
+    cache_path.write_text(json.dumps(payload, ensure_ascii=True, indent=2), encoding="utf-8")
+
+
+def build_analysis_result(
+    file_path: Path,
+    extracted_text: str,
+    ocr_meta: dict,
+    settings: dict,
+    processing_time: float,
+    early_stop_used: bool,
+    cache_used: bool,
+    include_ocr_text: bool = False,
+) -> dict:
+    """Build one mapping row from OCR text plus filename/template rules."""
+    remarks = []
+    combined_text = f"{filename_search_text(file_path.name)}\n{extracted_text}"
+    orientation_used = ocr_meta.get("orientation", "")
+    ocr_quality = int(ocr_meta.get("quality", 0) or 0)
+    ocr_calls = int(ocr_meta.get("calls", 0) or 0)
+    ocr_mode = ocr_meta.get("mode", "")
+
+    invoice_no, invoice_source, invoice_remark = choose_invoice_number(combined_text, file_path.name)
+    if invoice_remark:
+        remarks.append(invoice_remark)
+
+    classification = classify_document(combined_text, file_path.name, invoice_no)
+    document_type = classification["document_type"]
+    type_score = classification["type_score"]
+    remarks.extend(classification["remarks"])
+
+    order_no, order_source = choose_order_number(combined_text, file_path.name)
+    po_no = order_no
+    extracted_date = extract_date(combined_text)
+    customer = extract_customer_name(combined_text) or "UnknownCustomer"
+    primary_number = choose_primary_number(document_type, order_no, invoice_no, po_no)
+    number_source = order_source if document_type == "Purchase Order" else invoice_source
+    has_conflict = any("Classification conflict" in remark for remark in remarks)
+    confidence = calculate_confidence(
+        document_type,
+        type_score,
+        primary_number,
+        extracted_date,
+        customer,
+        classification["template"],
+        number_source,
+        ocr_quality,
+        has_conflict,
+    )
+
+    if not primary_number:
+        remarks.append("No primary number found")
+    if primary_number and is_suspicious_number(primary_number):
+        remarks.append(f"Suspicious primary number: {primary_number}")
+        confidence = min(confidence, 40)
+    if document_type == "POD" and "receiving confirmation" in classification["pod_indicator"].lower() and not invoice_no:
+        remarks.append("Weak POD evidence: receiving confirmation found but DN invoice number is missing")
+        confidence = min(confidence, 40)
+    if ocr_quality < 40 and ocr_mode != "filename":
+        remarks.append("OCR quality is low")
+    if confidence < REVIEW_CONFIDENCE_LIMIT:
+        remarks.append(f"Confidence below {REVIEW_CONFIDENCE_LIMIT}")
+
+    new_filename = ""
+    status = "Review Required"
+
+    if document_type != "Unknown" and primary_number and not is_suspicious_number(primary_number) and confidence >= REVIEW_CONFIDENCE_LIMIT:
+        new_filename = build_new_filename(
+            document_type,
+            invoice_no,
+            order_no,
+            po_no,
+            customer,
+            file_path.suffix,
+        )
+        status = "Processed"
+
+    result = {
+        "Original File Name": file_path.name,
+        "New File Name": new_filename,
+        "Document Type": document_type,
+        "Template Detected": classification["template"],
+        "Extracted Invoice No": invoice_no,
+        "Extracted Order No": order_no,
+        "Extracted PO No": po_no,
+        "Extracted Date": extracted_date,
+        "Customer/Hospital": customer,
+        "Primary Number Used": primary_number,
+        "Number Source": number_source,
+        "Classification Rule Used": classification["rule"],
+        "PO Indicator Found": classification["po_indicator"],
+        "POD Indicator Found": classification["pod_indicator"],
+        "Invoice Indicator Found": classification["invoice_indicator"],
+        "Orientation Used": orientation_used,
+        "OCR Quality Score": ocr_quality,
+        "Processing Mode": settings["processing_mode"],
+        "OCR Mode Used": ocr_mode,
+        "OCR Calls Count": ocr_calls,
+        "Processing Time Seconds": round(processing_time, 2),
+        "Early Stop Used": "Yes" if early_stop_used else "No",
+        "Cache Used": "Yes" if cache_used else "No",
+        "Confidence": confidence,
+        "Status": status,
+        "Remarks": "; ".join(remarks),
+    }
+    if include_ocr_text:
+        result["OCR Text"] = extracted_text
+    return result
+
+
+def should_stop_early(result: dict) -> bool:
+    """Stop when template/number confidence is high and there is no conflict."""
+    if result["Status"] != "Processed":
+        return False
+
+    if result["Confidence"] < 85:
+        return False
+
+    if "Classification conflict" in result.get("Remarks", ""):
+        return False
+
+    return bool(result.get("Primary Number Used"))
+
+
+def should_run_deep_ocr(result: dict, settings: dict) -> bool:
+    """Escalate only for unclear files, unless user selected Fast Mode."""
+    if settings["processing_mode"] == "Fast Mode":
+        return False
+
+    if settings["processing_mode"] == "Deep Mode":
+        return True
+
+    if result["Status"] == "Review Required":
+        return True
+
+    if result["Confidence"] < 85:
+        return True
+
+    if int(result.get("OCR Quality Score", 0) or 0) < 70:
+        return True
+
+    if "Classification conflict" in result.get("Remarks", ""):
+        return True
+
+    return False
+
+
+def filename_only_candidate(file_path: Path, settings: dict, start_time: float) -> dict:
+    """Stage 0: classify from strong filename patterns before OCR."""
+    filename_text = filename_search_text(file_path.name)
+    meta = {"orientation": "filename", "quality": ocr_quality_score(filename_text, file_path.name), "calls": 0, "mode": "filename"}
+    return build_analysis_result(file_path, filename_text, meta, settings, time.time() - start_time, True, False)
+
+
+def filename_candidate_can_skip_ocr(result: dict, settings: dict) -> bool:
+    """Only skip OCR for very strong filename-only cases."""
+    if settings["processing_mode"] == "Deep Mode":
+        return False
+
+    if not should_stop_early(result):
+        return False
+
+    template = result.get("Template Detected", "")
+    if template in {"Sun Pharma Distributor Invoice", "Alembic Supplier Invoice", "Numeric Hospital / Corporate PO"}:
+        return True
+
+    if result["Document Type"] == "Purchase Order" and result["Number Source"] in {"FileName", "OCR+FileName"}:
+        return True
+
+    return False
+
+
+def analyze_document(file_path: Path, include_ocr_text: bool = False, settings=None, force_ocr: bool = False) -> dict:
+    """Run staged OCR/classification and stop once confidence is sufficient."""
+    settings = normalize_processing_settings(settings)
+    start_time = time.time()
+
+    if not force_ocr:
+        cached = load_cached_analysis(file_path, settings)
+        if cached:
+            result = cached["result"]
+            result["Cache Used"] = "Yes"
+            if include_ocr_text:
+                result["OCR Text"] = cached.get("ocr_text", "")
+            return result
+
+    try:
+        filename_result = filename_only_candidate(file_path, settings, start_time)
+        if filename_candidate_can_skip_ocr(filename_result, settings):
+            save_cached_analysis(file_path, settings, filename_result, "")
+            if include_ocr_text:
+                filename_result["OCR Text"] = ""
+            return filename_result
+
+        fast_ocr = extract_text_with_metadata(file_path, settings=settings, deep=False)
+        fast_result = build_analysis_result(
+            file_path,
+            fast_ocr["text"],
+            fast_ocr,
+            settings,
+            time.time() - start_time,
+            should_stop_early(filename_result),
+            False,
+            include_ocr_text,
+        )
+
+        if should_stop_early(fast_result) and not should_run_deep_ocr(fast_result, settings):
+            fast_result["Early Stop Used"] = "Yes"
+            save_cached_analysis(file_path, settings, fast_result, fast_ocr["text"])
+            return fast_result
+
+        if should_run_deep_ocr(fast_result, settings):
+            deep_ocr = extract_text_with_metadata(file_path, settings=settings, deep=True)
+            combined_text = f"{fast_ocr['text']}\n{deep_ocr['text']}"
+            deep_meta = {
+                "orientation": deep_ocr["orientation"],
+                "quality": max(fast_ocr["quality"], deep_ocr["quality"]),
+                "calls": fast_ocr["calls"] + deep_ocr["calls"],
+                "mode": f"{fast_ocr['mode']}+{deep_ocr['mode']}",
+            }
+            deep_result = build_analysis_result(
+                file_path,
+                combined_text,
+                deep_meta,
+                settings,
+                time.time() - start_time,
+                False,
+                False,
+                include_ocr_text,
+            )
+            save_cached_analysis(file_path, settings, deep_result, combined_text)
+            return deep_result
+
+        save_cached_analysis(file_path, settings, fast_result, fast_ocr["text"])
+        return fast_result
+
+    except Exception as error:
+        result = {
+            "Original File Name": file_path.name,
+            "New File Name": "",
+            "Document Type": "Unknown",
+            "Template Detected": "Unknown",
+            "Extracted Invoice No": "",
+            "Extracted Order No": "",
+            "Extracted PO No": "",
+            "Extracted Date": "",
+            "Customer/Hospital": "",
+            "Primary Number Used": "",
+            "Number Source": "",
+            "Classification Rule Used": "OCR failed",
+            "PO Indicator Found": "",
+            "POD Indicator Found": "",
+            "Invoice Indicator Found": "",
+            "Orientation Used": "",
+            "OCR Quality Score": 0,
+            "Processing Mode": settings["processing_mode"],
+            "OCR Mode Used": "",
+            "OCR Calls Count": 0,
+            "Processing Time Seconds": round(time.time() - start_time, 2),
+            "Early Stop Used": "No",
+            "Cache Used": "No",
+            "Confidence": 0,
+            "Status": "Review Required",
+            "Remarks": f"OCR failed: {error}",
+        }
+        if include_ocr_text:
+            result["OCR Text"] = ""
+        return result
+
+
+def process_file(file_path: Path, settings=None) -> dict:
+    """Back up a file, analyze it, then move it to processed or review."""
+    result = analyze_document(file_path, settings=settings)
+
+    try:
+        backup_original(file_path)
+
+        if result["Status"] == "Processed":
+            destination = unique_destination_path(PROCESSED_DIR, result["New File Name"])
+            shutil.move(str(file_path), destination)
+            result["New File Name"] = destination.name
+        else:
+            destination = unique_destination_path(REVIEW_DIR, file_path.name)
+            shutil.move(str(file_path), destination)
+
+    except Exception as error:
+        result["Status"] = "Review Required"
+        result["Remarks"] = f"{result['Remarks']}; File movement failed: {error}".strip("; ")
+
+    return result
+
+
+def build_manual_result(
+    file_path: Path,
+    document_type: str,
+    invoice_no: str,
+    order_no: str,
+    customer: str,
+    extracted_date: str,
+) -> dict:
+    """Create a mapping row from user-corrected review values."""
+    po_no = order_no if document_type == "Purchase Order" else ""
+    customer = clean_customer_name(customer) or "UnknownCustomer"
+    primary_number = choose_primary_number(document_type, order_no, invoice_no, po_no)
+    new_filename = ""
+    status = "Review Required"
+    remarks = []
+
+    if primary_number:
+        new_filename = build_new_filename(
+            document_type,
+            invoice_no,
+            order_no,
+            po_no,
+            customer,
+            file_path.suffix,
+        )
+        status = "Manually Processed"
+    else:
+        remarks.append("Manual correction missing required primary number")
+
+    return {
+        "Original File Name": file_path.name,
+        "New File Name": new_filename,
+        "Document Type": document_type,
+        "Template Detected": "Manual",
+        "Extracted Invoice No": invoice_no,
+        "Extracted Order No": order_no,
+        "Extracted PO No": po_no,
+        "Extracted Date": extracted_date,
+        "Customer/Hospital": customer,
+        "Primary Number Used": primary_number,
+        "Number Source": "Manual",
+        "Classification Rule Used": "Manual review correction",
+        "PO Indicator Found": "",
+        "POD Indicator Found": "",
+        "Invoice Indicator Found": "",
+        "Orientation Used": "",
+        "OCR Quality Score": "",
+        "Processing Mode": "Manual",
+        "OCR Mode Used": "",
+        "OCR Calls Count": 0,
+        "Processing Time Seconds": 0,
+        "Early Stop Used": "",
+        "Cache Used": "",
+        "Confidence": 100 if primary_number else 0,
+        "Status": status,
+        "Remarks": "; ".join(remarks),
+    }
+
+
+def apply_manual_review_correction(
+    file_path: Path,
+    document_type: str,
+    invoice_no: str,
+    order_no: str,
+    customer: str,
+    extracted_date: str,
+) -> tuple[dict, Path]:
+    """Rename a review file using manually corrected values and write an Excel row."""
+    result = build_manual_result(file_path, document_type, invoice_no, order_no, customer, extracted_date)
+
+    if result["Status"] != "Manually Processed":
+        return result, Path("")
+
+    destination = unique_destination_path(PROCESSED_DIR, result["New File Name"])
+    shutil.move(str(file_path), destination)
+    result["New File Name"] = destination.name
+    output_path = save_mapping_excel([result])
+    return result, output_path
+
+
+def load_preview_image(file_path: Path):
+    """Load an image preview, or the first PDF page, for the review screen."""
+    try:
+        if file_path.suffix.lower() == ".pdf":
+            pages = convert_from_path(str(file_path), dpi=100, first_page=1, last_page=1)
+            return pages[0] if pages else None
+
+        return ImageOps.exif_transpose(Image.open(file_path))
+    except Exception:
+        return None
+
+
+def find_supported_files(input_dir: Path) -> list[Path]:
+    """Return supported files from the selected input folder."""
+    if not input_dir.exists() or not input_dir.is_dir():
+        return []
+
+    return sorted(
+        file_path
+        for file_path in input_dir.iterdir()
+        if file_path.is_file() and file_path.suffix.lower() in SUPPORTED_EXTENSIONS
+    )
+
+
+def save_mapping_excel(results: list[dict]) -> Path:
+    """Save the mapping output to an Excel file."""
+    timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+    output_path = EXCEL_DIR / f"document_label_mapping_{timestamp}.xlsx"
+    dataframe = pd.DataFrame(results)
+    dataframe = dataframe.reindex(columns=OUTPUT_COLUMNS)
+    dataframe.to_excel(output_path, index=False)
+    return output_path
+
+
+# ---------------------------------------------------------------------------
+# Streamlit user interface
+# ---------------------------------------------------------------------------
+
+def main() -> None:
+    st.set_page_config(page_title="Document Auto-Labelling MVP", layout="wide")
+    ensure_project_folders()
+
+    st.title("Document Auto-Labelling MVP")
+    st.write("Rule-based OCR labelling for Purchase Invoices, POD documents, and Purchase Orders.")
+
+    with st.sidebar:
+        st.header("Folders")
+        st.caption(f"Project folder: {APP_ROOT}")
+        input_folder_text = st.text_input(
+            "Input folder path",
+            value=str(DEFAULT_INPUT_DIR),
+            help="Place JPG, JPEG, PNG, and PDF files in this folder before processing.",
+        )
+        st.info("Original files are copied to backup before the app moves them.")
+        st.header("Performance")
+        processing_mode = st.selectbox(
+            "Processing Mode",
+            options=["Fast Mode", "Balanced Mode", "Deep Mode"],
+            index=1,
+            help="Fast avoids deep OCR. Balanced escalates only when needed. Deep is slowest.",
+        )
+        pdf_page_limit = st.selectbox("PDF Page Limit", options=["1", "2", "3", "All"], index=0)
+        deep_scan_all_pdf_pages = st.checkbox("Deep scan all PDF pages", value=False)
+        enable_threshold_ocr = st.checkbox("Enable threshold OCR", value=False)
+        default_rotation = processing_mode in {"Balanced Mode", "Deep Mode"}
+        enable_rotation_ocr = st.checkbox("Enable rotation OCR when needed", value=default_rotation)
+
+    processing_settings = normalize_processing_settings(
+        {
+            "processing_mode": processing_mode,
+            "pdf_page_limit": pdf_page_limit,
+            "deep_scan_all_pdf_pages": deep_scan_all_pdf_pages,
+            "enable_threshold_ocr": enable_threshold_ocr,
+            "enable_rotation_ocr": enable_rotation_ocr,
+        }
+    )
+
+    input_dir = Path(input_folder_text).expanduser()
+    files = find_supported_files(input_dir)
+    ocr_ready, missing_tools = check_ocr_setup(files)
+
+    col1, col2, col3, col4 = st.columns(4)
+    col1.metric("Files found", len(files))
+    col2.metric("Processed folder", "02")
+    col3.metric("Review folder", "03")
+    col4.metric("Excel folder", "04")
+
+    st.subheader("Files Ready for Processing")
+
+    if files:
+        st.dataframe(
+            pd.DataFrame({"File Name": [file.name for file in files]}),
+            use_container_width=True,
+            hide_index=True,
+        )
+    else:
+        st.warning("No supported files found in the selected input folder.")
+
+    if missing_tools:
+        st.error("OCR setup is incomplete. Install the missing tools before processing this batch.")
+        for missing_tool in missing_tools:
+            st.write(f"- {missing_tool}")
+        st.caption("See README.md for Windows installation steps. On macOS with Homebrew, run: brew install tesseract poppler")
+
+    process_button = st.button("Process Documents", type="primary", disabled=not files or not ocr_ready)
+
+    if process_button:
+        results = []
+        progress_bar = st.progress(0)
+        status_text = st.empty()
+
+        for index, file_path in enumerate(files, start=1):
+            status_text.write(f"Processing {file_path.name} ({index} of {len(files)})")
+            results.append(process_file(file_path, settings=processing_settings))
+            progress_bar.progress(index / len(files))
+
+        output_excel = save_mapping_excel(results)
+        result_dataframe = pd.DataFrame(results)
+
+        st.success(f"Processing complete. Excel mapping created: {output_excel.name}")
+        st.subheader("Processing Results")
+        st.dataframe(result_dataframe, use_container_width=True, hide_index=True)
+
+        with open(output_excel, "rb") as excel_file:
+            st.download_button(
+                label="Download Excel Mapping",
+                data=excel_file,
+                file_name=output_excel.name,
+                mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+            )
+
+    st.divider()
+    st.subheader("Manual Review Correction")
+
+    review_files = find_supported_files(REVIEW_DIR)
+    if not review_files:
+        st.info("No files are waiting in the review folder.")
+        return
+
+    selected_review_name = st.selectbox(
+        "Review file",
+        options=[file_path.name for file_path in review_files],
+        help="Select a file from 03_Review_Required and enter corrected values.",
+    )
+    selected_review_file = REVIEW_DIR / selected_review_name
+
+    preview_image = load_preview_image(selected_review_file)
+    if preview_image is not None:
+        st.image(preview_image, caption=selected_review_name, use_container_width=True)
+
+    cached_review = load_cached_analysis(selected_review_file, processing_settings)
+    if cached_review:
+        review_analysis = cached_review["result"]
+        review_analysis["Cache Used"] = "Yes"
+        review_analysis["OCR Text"] = cached_review.get("ocr_text", "")
+    else:
+        review_analysis = filename_only_candidate(selected_review_file, processing_settings, time.time())
+        review_analysis["OCR Text"] = ""
+        review_analysis["Remarks"] = (review_analysis.get("Remarks", "") + "; Loaded filename-only suggestion. Click Re-run OCR for this file to analyze text.").strip("; ")
+
+    rerun_ocr = st.button("Re-run OCR for this file")
+    if rerun_ocr:
+        with st.spinner("Re-running OCR for selected review file..."):
+            review_analysis = analyze_document(
+                selected_review_file,
+                include_ocr_text=True,
+                settings=processing_settings,
+                force_ocr=True,
+            )
+
+    st.write("Suggested review details")
+    st.dataframe(
+        pd.DataFrame(
+            [
+                {
+                    "Template Detected": review_analysis.get("Template Detected", ""),
+                    "Suggested Type": review_analysis.get("Document Type", ""),
+                    "Primary Number": review_analysis.get("Primary Number Used", ""),
+                    "Confidence": review_analysis.get("Confidence", ""),
+                    "Status": review_analysis.get("Status", ""),
+                    "Remarks": review_analysis.get("Remarks", ""),
+                }
+            ]
+        ),
+        use_container_width=True,
+        hide_index=True,
+    )
+    st.text_area("OCR text", value=review_analysis.get("OCR Text", ""), height=220)
+
+    document_type_options = ["POD", "Purchase Invoice", "Purchase Order"]
+    suggested_type = review_analysis.get("Document Type", "POD")
+    suggested_index = document_type_options.index(suggested_type) if suggested_type in document_type_options else 0
+
+    manual_col1, manual_col2 = st.columns(2)
+    with manual_col1:
+        manual_document_type = st.selectbox(
+            "Correct document type",
+            options=document_type_options,
+            index=suggested_index,
+        )
+        manual_invoice_no = st.text_input("Invoice No", value=review_analysis.get("Extracted Invoice No", ""))
+        manual_order_no = st.text_input("Order No / PO No", value=review_analysis.get("Extracted PO No", ""))
+
+    with manual_col2:
+        manual_customer = st.text_input("Customer", value=review_analysis.get("Customer/Hospital", "UnknownCustomer"))
+        manual_date = st.text_input("Date", value=review_analysis.get("Extracted Date", ""))
+
+    preview_name = build_new_filename(
+        manual_document_type,
+        manual_invoice_no,
+        manual_order_no,
+        manual_order_no,
+        manual_customer or "UnknownCustomer",
+        selected_review_file.suffix,
+    )
+    st.caption(f"Corrected file name preview: {preview_name}")
+
+    if st.button("Apply Manual Correction"):
+        result, manual_excel = apply_manual_review_correction(
+            selected_review_file,
+            manual_document_type,
+            manual_invoice_no,
+            manual_order_no,
+            manual_customer,
+            manual_date,
+        )
+
+        if result["Status"] == "Manually Processed":
+            st.success(f"Manual correction saved: {result['New File Name']}")
+            st.write(f"Excel mapping created: {manual_excel.name}")
+        else:
+            st.error(result["Remarks"] or "Manual correction could not be applied.")
+
+
+if __name__ == "__main__":
+    main()
