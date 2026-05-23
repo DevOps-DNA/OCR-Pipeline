@@ -37,7 +37,7 @@ The document folders are included with `.gitkeep` files only. Real documents, ou
 - Reads `.jpg`, `.jpeg`, `.png`, and `.pdf` files from local folders or browser uploads.
 - Runs Tesseract OCR with a staged performance pipeline.
 - Uses filename parsing before OCR to avoid unnecessary work.
-- Detects document templates for DN Associates, CGHS, HRF/GPO, hospital orders, Sun Pharma, Alembic, and generic supplier invoices.
+- Detects document origin first: DN Associates own invoices, supplier invoices issued to DN Associates, and hospital/CGHS/HRF/GPO order documents.
 - Classifies documents into POD, Purchase Invoice, Purchase Order, or Review Required.
 - Renames files using:
 
@@ -48,24 +48,64 @@ PO_<OrderNo>.<extension>
 ```
 
 - Copies originals to `05_Backup_Originals`.
-- Moves processed files to `02_Processed_Files`.
-- Moves uncertain files to `03_Review_Required`.
-- Creates Excel mapping files in `04_Output_Excel`.
+- Moves processed files to `02_Processed_Files/<Batch_ID>/`.
+- Moves uncertain files to `03_Review_Required/<Batch_ID>/`.
+- Creates batch Excel mapping files in `04_Output_Excel`.
 - Caches OCR results in `06_OCR_Cache`.
-- Allows manual correction from the Streamlit review screen.
+- Allows manual correction from the Streamlit review screen with only two required fields: Document Type and Document Number.
 
-## Classification Priority
+## Version 1.0 Classification Rules
 
-The app uses this hierarchy:
+The app classifies by document origin first, then by keywords:
 
-1. Template-specific strong classification.
-2. Strong hospital order / purchase order detection.
-3. DN-style POD detection.
-4. Supplier purchase invoice detection.
-5. Generic purchase invoice detection.
-6. Review Required.
+1. Hospital, CGHS, HRF, GPO, portal, or order format -> `Purchase Order`.
+2. Supplier, manufacturer, CFA, or distributor invoice issued to DN Associates -> `Purchase Invoice`.
+3. DN Associates own sales invoice plus receiving proof -> `POD`.
+4. DN Associates own sales invoice without receiving proof -> `Review Required` as `Possible POD / DN Invoice`.
+5. Generic invoice that is not a DN Associates invoice and not a hospital order -> `Purchase Invoice`.
+6. Unknown, unreadable, missing-number, or conflicting document -> `Review Required`.
+
+POD is only selected when both are true:
+
+- DN Associates own invoice format is detected, such as DN Associates heading/address or a DN-style invoice number.
+- Receiving proof is detected, such as received, goods received, rates verified, hospital/customer stamp, seal, signature, acknowledged, checked and verified.
+
+Supplier invoices do not become POD just because they contain handwriting, stamps, signatures, tick marks, or received notes. Hospital and institution orders also remain Purchase Order even if they contain stamp/signature/received/verified text.
 
 The app prioritizes avoiding wrong classification. Unclear files are sent to manual review instead of being force-renamed.
+
+## Batch Processing
+
+Each click on `Process Documents` creates a batch:
+
+```text
+Batch_YYYYMMDD_HHMMSS
+```
+
+Batch outputs are saved like this:
+
+```text
+02_Processed_Files/Batch_YYYYMMDD_HHMMSS/
+03_Review_Required/Batch_YYYYMMDD_HHMMSS/
+04_Output_Excel/Batch_YYYYMMDD_HHMMSS_mapping.xlsx
+```
+
+The dashboard counts show actual current-batch counts:
+
+- Files found: supported files in the current input queue.
+- Processed folder: supported files in the current batch processed folder.
+- Review folder: supported files in the current batch review folder.
+- Excel folder: mapping workbooks in `04_Output_Excel`.
+
+Manual Review defaults to the current batch only. You can choose an older batch from the review batch dropdown when needed.
+
+The sidebar also includes safe reset actions:
+
+- Clear Input Queue.
+- Clear Current Batch Review Files.
+- Clear OCR Cache.
+- Start New Batch.
+- Clear Backup Originals only after ticking the explicit confirmation checkbox.
 
 ## Performance Pipeline
 
@@ -84,6 +124,8 @@ Sidebar options:
 - Deep scan all PDF pages.
 - Enable threshold OCR.
 - Enable rotation OCR when needed.
+
+Balanced Mode is the default and is recommended for office use.
 
 ## Local Windows Setup
 

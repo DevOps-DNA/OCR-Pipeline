@@ -7,6 +7,7 @@ import time
 import zipfile
 from datetime import datetime
 from pathlib import Path
+from typing import Optional
 
 import pandas as pd
 import pytesseract
@@ -64,6 +65,7 @@ OUTPUT_COLUMNS = [
     "Confidence",
     "Status",
     "Remarks",
+    "Batch ID",
 ]
 
 
@@ -78,6 +80,62 @@ def ensure_project_folders() -> None:
         CACHE_DIR,
     ]:
         folder.mkdir(parents=True, exist_ok=True)
+
+
+def create_batch_id() -> str:
+    """Create a readable batch identifier for one processing run."""
+    return f"Batch_{datetime.now().strftime('%Y%m%d_%H%M%S')}"
+
+
+def batch_processed_dir(batch_id: str) -> Path:
+    """Return the processed folder for a batch."""
+    return PROCESSED_DIR / batch_id
+
+
+def batch_review_dir(batch_id: str) -> Path:
+    """Return the review folder for a batch."""
+    return REVIEW_DIR / batch_id
+
+
+def ensure_batch_folders(batch_id: str) -> None:
+    """Create processed/review folders for a batch."""
+    batch_processed_dir(batch_id).mkdir(parents=True, exist_ok=True)
+    batch_review_dir(batch_id).mkdir(parents=True, exist_ok=True)
+
+
+def count_supported_files(folder: Path) -> int:
+    """Count supported documents in one folder."""
+    return len(find_supported_files(folder))
+
+
+def count_excel_files(folder: Path) -> int:
+    """Count Excel mapping files in an output folder."""
+    return len(list(folder.glob("*.xlsx"))) if folder.exists() else 0
+
+
+def list_batch_ids() -> list[str]:
+    """List known batch ids from processed/review folders and mapping files."""
+    batch_ids = set()
+    for root in [PROCESSED_DIR, REVIEW_DIR]:
+        if root.exists():
+            batch_ids.update(path.name for path in root.iterdir() if path.is_dir() and path.name.startswith("Batch_"))
+    if EXCEL_DIR.exists():
+        for excel_path in EXCEL_DIR.glob("Batch_*_mapping.xlsx"):
+            batch_ids.add(excel_path.name.removesuffix("_mapping.xlsx"))
+    return sorted(batch_ids, reverse=True)
+
+
+def clear_folder_files(folder: Path, extensions: Optional[set[str]] = None) -> int:
+    """Delete files from a controlled app folder without deleting the folder itself."""
+    if not folder.exists() or not folder.is_dir():
+        return 0
+
+    removed = 0
+    for file_path in folder.iterdir():
+        if file_path.is_file() and (extensions is None or file_path.suffix.lower() in extensions):
+            file_path.unlink()
+            removed += 1
+    return removed
 
 
 def check_ocr_setup(files: list[Path]) -> tuple[bool, list[str]]:
@@ -518,6 +576,48 @@ POD_RECEIVING_INDICATORS = [
     "acknowledgment",
     "delivery received",
     "proof of delivery",
+    "drugs in good condition",
+    "rates verified",
+    "batch verified",
+    "qty verified",
+    "quantity verified",
+    "customer stamp",
+    "hospital stamp",
+    "signature",
+    "verified",
+    "received and rates verified",
+    "checked and verified",
+]
+
+SUPPLIER_ORIGIN_PATTERNS = [
+    r"\bsun\s+pharma\s+distributors\s+ltd\b",
+    r"\balembic\s+pharmaceuticals\b",
+    r"\broche\b",
+    r"\bmsd\b",
+    r"\bbms\b",
+    r"\bastrazeneca\b",
+    r"\bnovartis\b",
+    r"\bpfizer\b",
+    r"\beli\s+lilly\b",
+    r"\btakeda\b",
+    r"\bsanofi\b",
+    r"\bdr\.?\s+reddy\b",
+    r"\blupin\b",
+    r"\bmankind\b",
+    r"\bcipla\b",
+    r"\bzydus\b",
+    r"\bemcure\b",
+    r"\bbayer\b",
+    r"\bgsk\b",
+    r"\bboehringer\b",
+    r"\breliance\s+life\s+sciences\b",
+    r"\bnatco\b",
+    r"\bbiocon\b",
+    r"\babbott\b",
+    r"\bbaxter\b",
+    r"\bcfa\b",
+    r"\bdistributor\b",
+    r"\bmanufacturer\b",
 ]
 
 KNOWN_CUSTOMER_PATTERNS = [
@@ -880,10 +980,58 @@ def detect_invoice_indicator(text: str) -> tuple[bool, str]:
     return bool(found), "; ".join(found)
 
 
+def detect_supplier_invoice_origin(text: str, file_name: str) -> tuple[bool, str]:
+    """Detect supplier/manufacturer/CFA/distributor invoices issued to DN Associates."""
+    combined_text = f"{text}\n{file_name}\n{filename_search_text(file_name)}"
+    found = []
+
+    for pattern in SUPPLIER_ORIGIN_PATTERNS:
+        match = re.search(pattern, combined_text, flags=re.IGNORECASE | re.DOTALL)
+        if match:
+            found.append(match.group(0).strip())
+
+    if re.search(r"\b(?:SD|SI)\d{8,14}\b", combined_text, flags=re.IGNORECASE):
+        found.append("Supplier invoice number SD/SI")
+
+    issued_to_dn_patterns = [
+        r"\bbill\s+to\s*:?.{0,80}\bd\s*n\s+associates\b",
+        r"\bship\s+to\s*:?.{0,80}\bd\s*n\s+associates\b",
+        r"\bcustomer\s+name\s*:?.{0,80}\bd\s*n\s+associates\b",
+        r"\brecipient\s*/?\s*billed\s+to\s*:?.{0,80}\bd\s*n\s+associates\b",
+        r"\bconsignee\s*/?\s*shipped\s+to\s*:?.{0,80}\bd\s*n\s+associates\b",
+        r"\bbilled\s+to\s*:?.{0,80}\bd\s*n\s+associates\b",
+        r"\bshipped\s+to\s*:?.{0,80}\bd\s*n\s+associates\b",
+    ]
+    issued_to_dn = any(re.search(pattern, combined_text, flags=re.IGNORECASE | re.DOTALL) for pattern in issued_to_dn_patterns)
+    invoice_found, invoice_indicator = detect_invoice_indicator(combined_text)
+
+    if issued_to_dn and invoice_found and not find_dn_invoice_candidates(combined_text):
+        found.append(f"Issued to DN Associates: {invoice_indicator}")
+
+    return bool(found), "; ".join(dict.fromkeys(found))
+
+
 def is_dn_invoice_number(invoice_no: str) -> bool:
     """Return True when the extracted invoice number starts with DN."""
     invoice_no = (invoice_no or "").strip()
     return re.match(r"^DN(?:[\s:/\\_-]|\d)", invoice_no, flags=re.IGNORECASE) is not None
+
+
+def detect_dn_own_invoice_origin(text: str, file_name: str, invoice_no: str) -> tuple[bool, str]:
+    """Detect DN Associates' own sales invoice format."""
+    combined_text = f"{text}\n{file_name}\n{filename_search_text(file_name)}"
+    found = []
+
+    if re.search(r"\bdn\s*associates\b|\bdnassociates\b|\bdn\s+associates\s+india\s+pvt\s+ltd\b", combined_text, flags=re.IGNORECASE):
+        found.append("DN Associates name")
+
+    if re.search(r"\be\s*[- ]?\s*4\s+phase\s+ii\s+transport\s+nagar\b", combined_text, flags=re.IGNORECASE):
+        found.append("E-4 Phase II Transport Nagar")
+
+    if is_dn_invoice_number(invoice_no) or find_dn_invoice_candidates(combined_text):
+        found.append("DN-style invoice number")
+
+    return bool(found), "; ".join(dict.fromkeys(found))
 
 
 def is_invoice_like_text(text: str) -> bool:
@@ -924,37 +1072,33 @@ def has_receiving_confirmation(text: str) -> bool:
 
 
 def detect_pod_indicator(text: str, invoice_no: str, file_name: str) -> tuple[bool, str]:
-    """Detect POD evidence after PO detection has had priority."""
-    combined_text = f"{text}\n{file_name}\n{filename_search_text(file_name)}"
-
-    if is_dn_invoice_number(invoice_no):
-        return True, "DN/DNI/ON invoice number"
-
-    file_text = filename_search_text(file_name)
-    if find_dn_invoice_candidates(file_text) and is_invoice_like_text(text):
-        return True, "DN invoice number in file name with invoice-like OCR"
-
-    has_dn_associates_format = re.search(r"\bdn\s*associates\b|\bdnassociates\b", combined_text, flags=re.IGNORECASE) is not None
-    if has_dn_associates_format and is_invoice_like_text(text) and has_receiving_confirmation(text):
-        return True, "DN Associates invoice-like document with receiving confirmation"
+    """Detect POD only when DN own invoice origin and receiving proof are both present."""
+    dn_origin_found, dn_origin_indicator = detect_dn_own_invoice_origin(text, file_name, invoice_no)
+    if dn_origin_found and has_receiving_confirmation(text):
+        return True, f"{dn_origin_indicator}; receiving proof"
 
     return False, ""
 
 
 def classify_document(text: str, file_name: str, invoice_no: str) -> dict:
     """
-    Classify a document using the business priority order.
+    Classify by origin first, then keywords.
 
-    Priority:
-    1. Purchase Order / Hospital Order / Supply Order
-    2. POD
-    3. Purchase Invoice
-    4. Unknown
+    Version 1.0 priority:
+    1. Hospital / CGHS / HRF / GPO / order origin -> Purchase Order
+    2. Supplier/manufacturer/CFA/distributor invoice to DN -> Purchase Invoice
+    3. DN Associates own sale invoice + receiving proof -> POD
+    4. DN Associates own sale invoice without proof -> Review Required
+    5. Generic invoice -> Purchase Invoice
+    6. Unknown -> Review Required
     """
     template_name, template_indicator, template_score = detect_template(text, file_name)
     po_found, po_indicator = detect_po_indicators(text, file_name)
     invoice_found, invoice_indicator = detect_invoice_indicator(text)
     pod_found, pod_indicator = detect_pod_indicator(text, invoice_no, file_name)
+    supplier_found, supplier_indicator = detect_supplier_invoice_origin(text, file_name)
+    dn_origin_found, dn_origin_indicator = detect_dn_own_invoice_origin(text, file_name, invoice_no)
+    receiving_found = has_receiving_confirmation(text)
     remarks = []
 
     base_result = {
@@ -962,108 +1106,81 @@ def classify_document(text: str, file_name: str, invoice_no: str) -> dict:
         "template_indicator": template_indicator,
     }
 
-    if template_name == "CGHS / AD Office Supplier Issue Desk":
+    if template_name in {
+        "CGHS / AD Office Supplier Issue Desk",
+        "Hospital Order / HRF / GPO",
+        "Numeric Hospital / Corporate PO",
+    } or po_found:
+        if receiving_found:
+            remarks.append("Hospital order detected; stamp/signature/received/verified text ignored")
+        if invoice_found:
+            remarks.append("Classification conflict: hospital/order indicators + invoice indicators; Purchase Order selected")
         return {
             **base_result,
             "document_type": "Purchase Order",
             "type_score": 55,
-            "rule": f"CGHS/Supplier Issue Desk template: {template_indicator}",
+            "rule": f"Hospital/order origin priority: {template_indicator or po_indicator}",
             "po_indicator": template_indicator or po_indicator,
             "pod_indicator": pod_indicator,
             "invoice_indicator": invoice_indicator,
             "remarks": remarks,
         }
 
-    if template_name in {"Sun Pharma Distributor Invoice", "Alembic Supplier Invoice"}:
+    if supplier_found or template_name in {"Sun Pharma Distributor Invoice", "Alembic Supplier Invoice"}:
+        if receiving_found:
+            remarks.append("Supplier invoice issued to DN; POD indicators ignored")
         return {
             **base_result,
             "document_type": "Purchase Invoice",
             "type_score": 55,
-            "rule": f"Supplier invoice template: {template_name}",
+            "rule": f"Supplier/manufacturer invoice origin: {supplier_indicator or template_name}",
             "po_indicator": po_indicator,
             "pod_indicator": pod_indicator,
-            "invoice_indicator": template_indicator or invoice_indicator,
+            "invoice_indicator": supplier_indicator or template_indicator or invoice_indicator,
             "remarks": remarks,
         }
 
-    if template_name == "DN Associates Invoice / DN POD" and pod_found:
+    if dn_origin_found and receiving_found:
         return {
             **base_result,
             "document_type": "POD",
             "type_score": 55,
-            "rule": f"DN Associates invoice/POD template: {pod_indicator}",
+            "rule": f"DN Associates own invoice + receiving proof: {pod_indicator or dn_origin_indicator}",
             "po_indicator": po_indicator,
-            "pod_indicator": pod_indicator,
+            "pod_indicator": pod_indicator or "Receiving proof",
             "invoice_indicator": invoice_indicator or template_indicator,
             "remarks": remarks,
         }
 
-    if template_name in {"Hospital Order / HRF / GPO", "Numeric Hospital / Corporate PO"}:
-        if pod_found:
-            remarks.append("Classification conflict: order template + POD indicator; order template selected")
+    if dn_origin_found:
+        remarks.append("DN invoice found but receiving proof not confirmed")
         return {
             **base_result,
-            "document_type": "Purchase Order",
-            "type_score": 55,
-            "rule": f"Order template: {template_name}",
-            "po_indicator": template_indicator or po_indicator,
-            "pod_indicator": pod_indicator,
-            "invoice_indicator": invoice_indicator,
-            "remarks": remarks,
-        }
-
-    if po_found:
-        if pod_found:
-            remarks.append("Classification conflict: PO indicators + POD indicators; PO selected by priority")
-        if invoice_found:
-            remarks.append("Classification conflict: PO indicators + invoice indicators; PO selected by priority")
-
-        return {
-            **base_result,
-            "document_type": "Purchase Order",
+            "document_type": "Possible POD / DN Invoice",
             "type_score": 45,
-            "rule": f"Purchase Order priority rule: {po_indicator}",
-            "po_indicator": po_indicator,
-            "pod_indicator": pod_indicator,
-            "invoice_indicator": invoice_indicator,
-            "remarks": remarks,
-        }
-
-    if pod_found:
-        return {
-            **base_result,
-            "document_type": "POD",
-            "type_score": 45,
-            "rule": f"POD rule: {pod_indicator}",
+            "rule": f"DN Associates own invoice found without receiving proof: {dn_origin_indicator}",
             "po_indicator": "",
-            "pod_indicator": pod_indicator,
+            "pod_indicator": "Receiving proof not confirmed",
             "invoice_indicator": invoice_indicator,
             "remarks": remarks,
         }
 
-    if template_name == "Generic Supplier Invoice":
+    if template_name == "Generic Supplier Invoice" or invoice_found:
+        if receiving_found:
+            remarks.append("Only receiving text found, no DN invoice format; Purchase Invoice selected by generic invoice rule")
         return {
             **base_result,
             "document_type": "Purchase Invoice",
             "type_score": 45,
-            "rule": f"Generic supplier invoice template: {template_indicator}",
+            "rule": f"Generic invoice rule: {template_indicator or invoice_indicator}",
             "po_indicator": "",
             "pod_indicator": "",
             "invoice_indicator": template_indicator or invoice_indicator,
             "remarks": remarks,
         }
 
-    if invoice_found:
-        return {
-            **base_result,
-            "document_type": "Purchase Invoice",
-            "type_score": 45,
-            "rule": f"Purchase Invoice rule: {invoice_indicator}",
-            "po_indicator": "",
-            "pod_indicator": "",
-            "invoice_indicator": invoice_indicator,
-            "remarks": remarks,
-        }
+    if receiving_found:
+        remarks.append("Only receiving text found, no DN invoice format")
 
     return {
         **base_result,
@@ -1496,7 +1613,8 @@ def build_analysis_result(
     new_filename = ""
     status = "Review Required"
 
-    if document_type != "Unknown" and primary_number and not is_suspicious_number(primary_number) and confidence >= REVIEW_CONFIDENCE_LIMIT:
+    processable_types = {"POD", "Purchase Invoice", "Purchase Order"}
+    if document_type in processable_types and primary_number and not is_suspicious_number(primary_number) and confidence >= REVIEW_CONFIDENCE_LIMIT:
         new_filename = build_new_filename(
             document_type,
             invoice_no,
@@ -1534,6 +1652,7 @@ def build_analysis_result(
         "Confidence": confidence,
         "Status": status,
         "Remarks": "; ".join(remarks),
+        "Batch ID": "",
     }
     if include_ocr_text:
         result["OCR Text"] = extracted_text
@@ -1694,25 +1813,31 @@ def analyze_document(file_path: Path, include_ocr_text: bool = False, settings=N
             "Confidence": 0,
             "Status": "Review Required",
             "Remarks": f"OCR failed: {error}",
+            "Batch ID": "",
         }
         if include_ocr_text:
             result["OCR Text"] = ""
         return result
 
 
-def process_file(file_path: Path, settings=None) -> dict:
+def process_file(file_path: Path, settings=None, batch_id: str = "") -> dict:
     """Back up a file, analyze it, then move it to processed or review."""
     result = analyze_document(file_path, settings=settings)
+    result["Batch ID"] = batch_id
 
     try:
         backup_original(file_path)
+        processed_folder = batch_processed_dir(batch_id) if batch_id else PROCESSED_DIR
+        review_folder = batch_review_dir(batch_id) if batch_id else REVIEW_DIR
+        processed_folder.mkdir(parents=True, exist_ok=True)
+        review_folder.mkdir(parents=True, exist_ok=True)
 
         if result["Status"] == "Processed":
-            destination = unique_destination_path(PROCESSED_DIR, result["New File Name"])
+            destination = unique_destination_path(processed_folder, result["New File Name"])
             shutil.move(str(file_path), destination)
             result["New File Name"] = destination.name
         else:
-            destination = unique_destination_path(REVIEW_DIR, file_path.name)
+            destination = unique_destination_path(review_folder, file_path.name)
             shutil.move(str(file_path), destination)
 
     except Exception as error:
@@ -1779,6 +1904,7 @@ def build_manual_result(
         "Confidence": 100 if primary_number else 0,
         "Status": status,
         "Remarks": "; ".join(remarks),
+        "Batch ID": "",
     }
 
 
@@ -1786,17 +1912,21 @@ def apply_manual_review_correction(
     file_path: Path,
     document_type: str,
     document_number: str,
+    batch_id: str = "",
 ) -> tuple[dict, Path]:
     """Rename a review file using manually corrected values and write an Excel row."""
     result = build_manual_result(file_path, document_type, document_number)
+    result["Batch ID"] = batch_id
 
     if result["Status"] != "Manually Processed":
         return result, Path("")
 
-    destination = unique_destination_path(PROCESSED_DIR, result["New File Name"])
+    processed_folder = batch_processed_dir(batch_id) if batch_id else PROCESSED_DIR
+    processed_folder.mkdir(parents=True, exist_ok=True)
+    destination = unique_destination_path(processed_folder, result["New File Name"])
     shutil.move(str(file_path), destination)
     result["New File Name"] = destination.name
-    output_path = save_mapping_excel([result])
+    output_path = save_mapping_excel([result], batch_id=batch_id)
     return result, output_path
 
 
@@ -1852,12 +1982,25 @@ def make_zip_download(file_paths: list[Path]) -> bytes:
     return zip_buffer.getvalue()
 
 
-def save_mapping_excel(results: list[dict]) -> Path:
-    """Save the mapping output to an Excel file."""
-    timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
-    output_path = EXCEL_DIR / f"document_label_mapping_{timestamp}.xlsx"
+def save_mapping_excel(results: list[dict], batch_id: str = "") -> Path:
+    """Save the mapping output to an Excel file.
+
+    Batch mapping files are appended during manual review so corrected rows do
+    not erase the original auto-processing results for that batch.
+    """
+    output_name = f"{batch_id}_mapping.xlsx" if batch_id else f"document_label_mapping_{datetime.now().strftime('%Y%m%d_%H%M%S')}.xlsx"
+    output_path = EXCEL_DIR / output_name
     dataframe = pd.DataFrame(results)
     dataframe = dataframe.reindex(columns=OUTPUT_COLUMNS)
+
+    if batch_id and output_path.exists():
+        try:
+            existing_dataframe = pd.read_excel(output_path)
+            dataframe = pd.concat([existing_dataframe, dataframe], ignore_index=True)
+            dataframe = dataframe.reindex(columns=OUTPUT_COLUMNS)
+        except Exception:
+            pass
+
     dataframe.to_excel(output_path, index=False)
     return output_path
 
@@ -1869,6 +2012,8 @@ def save_mapping_excel(results: list[dict]) -> Path:
 def main() -> None:
     st.set_page_config(page_title="Document Auto-Labelling MVP", layout="wide")
     ensure_project_folders()
+    if "current_batch_id" not in st.session_state:
+        st.session_state["current_batch_id"] = ""
 
     st.title("Document Auto-Labelling MVP")
     st.write("Rule-based OCR labelling for Purchase Invoices, POD documents, and Purchase Orders.")
@@ -1883,6 +2028,33 @@ def main() -> None:
             help="For local desktop use, place JPG, JPEG, PNG, and PDF files in this folder before processing.",
         )
         st.info("Original files are copied to backup before the app moves them.")
+        st.header("Batch")
+        current_sidebar_batch = st.session_state.get("current_batch_id", "")
+        st.caption(f"Current batch: {current_sidebar_batch or 'No batch processed yet'}")
+        if st.button("Start New Batch"):
+            st.session_state["current_batch_id"] = create_batch_id()
+            ensure_batch_folders(st.session_state["current_batch_id"])
+            st.rerun()
+
+        st.header("Reset")
+        if st.button("Clear Input Queue"):
+            removed = clear_folder_files(DEFAULT_INPUT_DIR, SUPPORTED_EXTENSIONS)
+            st.session_state["last_uploaded_signature"] = ()
+            st.success(f"Cleared {removed} input file(s).")
+
+        if st.button("Clear Current Batch Review Files", disabled=not current_sidebar_batch):
+            removed = clear_folder_files(batch_review_dir(current_sidebar_batch), SUPPORTED_EXTENSIONS)
+            st.success(f"Cleared {removed} review file(s) from {current_sidebar_batch}.")
+
+        if st.button("Clear OCR Cache"):
+            removed = clear_folder_files(CACHE_DIR, {".json"})
+            st.success(f"Cleared {removed} OCR cache file(s).")
+
+        confirm_backup_delete = st.checkbox("I understand this will delete backup files.")
+        if st.button("Clear Backup Originals", disabled=not confirm_backup_delete):
+            removed = clear_folder_files(BACKUP_DIR)
+            st.success(f"Cleared {removed} backup file(s).")
+
         st.header("Performance")
         processing_mode = st.selectbox(
             "Processing Mode",
@@ -1907,6 +2079,7 @@ def main() -> None:
     )
 
     input_dir = Path(input_folder_text).expanduser()
+    current_batch_id = st.session_state.get("current_batch_id", "")
     st.subheader("Upload Documents")
     st.caption("For the online app, upload files here. The server path in the sidebar is not a folder on your computer.")
     uploaded_files = st.file_uploader(
@@ -1929,12 +2102,15 @@ def main() -> None:
 
     files = find_supported_files(input_dir)
     ocr_ready, missing_tools = check_ocr_setup(files)
+    processed_count = count_supported_files(batch_processed_dir(current_batch_id)) if current_batch_id else 0
+    review_count = count_supported_files(batch_review_dir(current_batch_id)) if current_batch_id else 0
+    excel_count = count_excel_files(EXCEL_DIR)
 
     col1, col2, col3, col4 = st.columns(4)
     col1.metric("Files found", len(files))
-    col2.metric("Processed folder", "02")
-    col3.metric("Review folder", "03")
-    col4.metric("Excel folder", "04")
+    col2.metric("Processed folder", processed_count)
+    col3.metric("Review folder", review_count)
+    col4.metric("Excel folder", excel_count)
 
     st.subheader("Files Ready for Processing")
 
@@ -1956,19 +2132,22 @@ def main() -> None:
     process_button = st.button("Process Documents", type="primary", disabled=not files or not ocr_ready)
 
     if process_button:
+        batch_id = create_batch_id()
+        st.session_state["current_batch_id"] = batch_id
+        ensure_batch_folders(batch_id)
         results = []
         progress_bar = st.progress(0)
         status_text = st.empty()
 
         for index, file_path in enumerate(files, start=1):
             status_text.write(f"Processing {file_path.name} ({index} of {len(files)})")
-            results.append(process_file(file_path, settings=processing_settings))
+            results.append(process_file(file_path, settings=processing_settings, batch_id=batch_id))
             progress_bar.progress(index / len(files))
 
-        output_excel = save_mapping_excel(results)
+        output_excel = save_mapping_excel(results, batch_id=batch_id)
         result_dataframe = pd.DataFrame(results)
 
-        st.success(f"Processing complete. Excel mapping created: {output_excel.name}")
+        st.success(f"Processing complete for {batch_id}. Excel mapping created: {output_excel.name}")
         st.subheader("Processing Results")
         st.dataframe(result_dataframe, use_container_width=True, hide_index=True)
 
@@ -1981,12 +2160,12 @@ def main() -> None:
             )
 
         processed_downloads = [
-            PROCESSED_DIR / result["New File Name"]
+            batch_processed_dir(batch_id) / result["New File Name"]
             for result in results
             if result.get("Status") == "Processed" and result.get("New File Name")
         ]
         review_downloads = [
-            REVIEW_DIR / result["Original File Name"]
+            batch_review_dir(batch_id) / result["Original File Name"]
             for result in results
             if result.get("Status") != "Processed" and result.get("Original File Name")
         ]
@@ -2007,20 +2186,37 @@ def main() -> None:
                 mime="application/zip",
             )
 
+    current_batch_id = st.session_state.get("current_batch_id", "")
     st.divider()
     st.subheader("Manual Review Correction")
 
-    review_files = find_supported_files(REVIEW_DIR)
+    known_batches = list_batch_ids()
+    if current_batch_id and current_batch_id not in known_batches:
+        known_batches.insert(0, current_batch_id)
+
+    if not known_batches:
+        st.info("No review batches are available yet.")
+        return
+
+    default_batch_index = known_batches.index(current_batch_id) if current_batch_id in known_batches else 0
+    selected_review_batch = st.selectbox(
+        "Review batch",
+        options=known_batches,
+        index=default_batch_index,
+        help="Current batch is selected by default. Choose an older batch only when you want to review old files.",
+    )
+    selected_review_dir = batch_review_dir(selected_review_batch)
+    review_files = find_supported_files(selected_review_dir)
     if not review_files:
-        st.info("No files are waiting in the review folder.")
+        st.info(f"No files are waiting in the review folder for {selected_review_batch}.")
         return
 
     selected_review_name = st.selectbox(
         "Review file",
         options=[file_path.name for file_path in review_files],
-        help="Select a file from 03_Review_Required and enter corrected values.",
+        help="Select a file from the selected batch and enter corrected values.",
     )
-    selected_review_file = REVIEW_DIR / selected_review_name
+    selected_review_file = selected_review_dir / selected_review_name
 
     preview_image = load_preview_image(selected_review_file)
     if preview_image is not None:
@@ -2105,6 +2301,7 @@ def main() -> None:
             selected_review_file,
             manual_document_type,
             manual_document_number,
+            batch_id=selected_review_batch,
         )
 
         if result["Status"] == "Manually Processed":
