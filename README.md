@@ -99,6 +99,12 @@ The dashboard counts show actual current-batch counts:
 
 Manual Review defaults to the current batch only. You can choose an older batch from the review batch dropdown when needed.
 
+The `Downloads` section stays visible after processing and after page reruns. It lets you choose the current or previous batch and download:
+
+- Excel mapping workbook.
+- ZIP of processed renamed files.
+- ZIP of review-required files.
+
 The sidebar also includes safe reset actions:
 
 - Clear Input Queue.

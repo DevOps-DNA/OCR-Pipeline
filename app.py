@@ -97,6 +97,11 @@ def batch_review_dir(batch_id: str) -> Path:
     return REVIEW_DIR / batch_id
 
 
+def batch_mapping_path(batch_id: str) -> Path:
+    """Return the Excel mapping path for a batch."""
+    return EXCEL_DIR / f"{batch_id}_mapping.xlsx"
+
+
 def ensure_batch_folders(batch_id: str) -> None:
     """Create processed/review folders for a batch."""
     batch_processed_dir(batch_id).mkdir(parents=True, exist_ok=True)
@@ -1982,14 +1987,63 @@ def make_zip_download(file_paths: list[Path]) -> bytes:
     return zip_buffer.getvalue()
 
 
+def render_batch_downloads(batch_id: str) -> None:
+    """Show persistent download buttons for the current/selected batch."""
+    if not batch_id:
+        st.info("Process a batch first to enable downloads.")
+        return
+
+    mapping_path = batch_mapping_path(batch_id)
+    processed_files = find_supported_files(batch_processed_dir(batch_id))
+    review_files = find_supported_files(batch_review_dir(batch_id))
+
+    st.caption(f"Downloads for {batch_id}")
+    download_col1, download_col2, download_col3 = st.columns(3)
+
+    with download_col1:
+        if mapping_path.exists():
+            st.download_button(
+                label="Download Excel Mapping",
+                data=mapping_path.read_bytes(),
+                file_name=mapping_path.name,
+                mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                key=f"download_excel_{batch_id}",
+            )
+        else:
+            st.button("Download Excel Mapping", disabled=True, key=f"download_excel_disabled_{batch_id}")
+
+    with download_col2:
+        if processed_files:
+            st.download_button(
+                label=f"Download Processed Files ({len(processed_files)})",
+                data=make_zip_download(processed_files),
+                file_name=f"{batch_id}_processed_files.zip",
+                mime="application/zip",
+                key=f"download_processed_{batch_id}",
+            )
+        else:
+            st.button("Download Processed Files (0)", disabled=True, key=f"download_processed_disabled_{batch_id}")
+
+    with download_col3:
+        if review_files:
+            st.download_button(
+                label=f"Download Review Files ({len(review_files)})",
+                data=make_zip_download(review_files),
+                file_name=f"{batch_id}_review_required_files.zip",
+                mime="application/zip",
+                key=f"download_review_{batch_id}",
+            )
+        else:
+            st.button("Download Review Files (0)", disabled=True, key=f"download_review_disabled_{batch_id}")
+
+
 def save_mapping_excel(results: list[dict], batch_id: str = "") -> Path:
     """Save the mapping output to an Excel file.
 
     Batch mapping files are appended during manual review so corrected rows do
     not erase the original auto-processing results for that batch.
     """
-    output_name = f"{batch_id}_mapping.xlsx" if batch_id else f"document_label_mapping_{datetime.now().strftime('%Y%m%d_%H%M%S')}.xlsx"
-    output_path = EXCEL_DIR / output_name
+    output_path = batch_mapping_path(batch_id) if batch_id else EXCEL_DIR / f"document_label_mapping_{datetime.now().strftime('%Y%m%d_%H%M%S')}.xlsx"
     dataframe = pd.DataFrame(results)
     dataframe = dataframe.reindex(columns=OUTPUT_COLUMNS)
 
@@ -2187,6 +2241,25 @@ def main() -> None:
             )
 
     current_batch_id = st.session_state.get("current_batch_id", "")
+    st.divider()
+    st.subheader("Downloads")
+
+    download_batches = list_batch_ids()
+    if current_batch_id and current_batch_id not in download_batches:
+        download_batches.insert(0, current_batch_id)
+
+    if download_batches:
+        default_download_index = download_batches.index(current_batch_id) if current_batch_id in download_batches else 0
+        selected_download_batch = st.selectbox(
+            "Download batch",
+            options=download_batches,
+            index=default_download_index,
+            help="Current batch is selected by default. Choose an older batch to download its files.",
+        )
+        render_batch_downloads(selected_download_batch)
+    else:
+        render_batch_downloads("")
+
     st.divider()
     st.subheader("Manual Review Correction")
 
