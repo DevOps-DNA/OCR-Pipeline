@@ -9,15 +9,17 @@ env/
 
 # Local document data and generated outputs should not be committed.
 01_Input_Files/*
-02_Processed_Files/*
 03_Review_Required/*
 04_Output_Excel/*
 05_Backup_Originals/*
 06_OCR_Cache/*
+Auto_Labelled/*
+Final_Approved/*
 
 !01_Input_Files/.gitkeep
-!02_Processed_Files/.gitkeep
 !03_Review_Required/.gitkeep
 !04_Output_Excel/.gitkeep
 !05_Backup_Originals/.gitkeep
 !06_OCR_Cache/.gitkeep
+!Auto_Labelled/.gitkeep
+!Final_Approved/.gitkeep

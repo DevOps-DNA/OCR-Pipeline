@@ -23,11 +23,12 @@ my-python-app/
 |-- .streamlit/
 |   `-- config.toml
 |-- 01_Input_Files/
-|-- 02_Processed_Files/
 |-- 03_Review_Required/
 |-- 04_Output_Excel/
 |-- 05_Backup_Originals/
-`-- 06_OCR_Cache/
+|-- 06_OCR_Cache/
+|-- Auto_Labelled/
+`-- Final_Approved/
 ```
 
 The document folders are included with `.gitkeep` files only. Real documents, output files, backups, Excel reports, and OCR cache files are ignored by Git.
@@ -48,11 +49,12 @@ PO_<OrderNo>.<extension>
 ```
 
 - Copies originals to `05_Backup_Originals`.
-- Moves processed files to `02_Processed_Files/<Batch_ID>/`.
+- Moves auto-labelled files to `Auto_Labelled/<Batch_ID>/` for verification.
 - Moves uncertain files to `03_Review_Required/<Batch_ID>/`.
+- Moves only approved files to `Final_Approved/<Batch_ID>/`.
 - Creates batch Excel mapping files in `04_Output_Excel`.
 - Caches OCR results in `06_OCR_Cache`.
-- Allows manual correction from the Streamlit review screen with only two required fields: Document Type and Document Number.
+- Allows review and correction from a two-column verification screen with document preview on the left and the correction form on the right.
 
 ## Version 1.0 Classification Rules
 
@@ -85,25 +87,50 @@ Batch_YYYYMMDD_HHMMSS
 Batch outputs are saved like this:
 
 ```text
-02_Processed_Files/Batch_YYYYMMDD_HHMMSS/
+Auto_Labelled/Batch_YYYYMMDD_HHMMSS/
 03_Review_Required/Batch_YYYYMMDD_HHMMSS/
 04_Output_Excel/Batch_YYYYMMDD_HHMMSS_mapping.xlsx
+Final_Approved/Batch_YYYYMMDD_HHMMSS/
 ```
 
 The dashboard counts show actual current-batch counts:
 
 - Files found: supported files in the current input queue.
-- Processed folder: supported files in the current batch processed folder.
+- Auto Labelled: files waiting for verification in the current batch.
 - Review folder: supported files in the current batch review folder.
+- Final Approved: verified files in the current batch.
 - Excel folder: mapping workbooks in `04_Output_Excel`.
+
+## Review And Verification
+
+Auto-labelled files are not final. They wait in `Auto_Labelled/<Batch_ID>/` until a user verifies them.
+
+The `Review & Verification` screen works with both queues:
+
+- Auto Labelled.
+- Review Required.
+
+The screen has two columns:
+
+- Left: document preview with rotate left, rotate right, zoom in, zoom out, reset view, and PDF previous/next page controls.
+- Right: suggested classification details, document type selector, document number input, and action buttons.
+
+Available actions:
+
+- Approve: moves an unchanged auto-labelled file to `Final_Approved`.
+- Edit & Approve: corrects the document type/number, renames the file, and moves it to `Final_Approved`.
+- Send to Review: moves an auto-labelled file back to `03_Review_Required`.
+
+OCR text is hidden by default under `Advanced / Debug`.
 
 Manual Review defaults to the current batch only. You can choose an older batch from the review batch dropdown when needed.
 
 The `Downloads` section stays visible after processing and after page reruns. It lets you choose the current or previous batch and download:
 
 - Excel mapping workbook.
-- ZIP of processed renamed files.
+- ZIP of auto-labelled files.
 - ZIP of review-required files.
+- ZIP of final-approved files.
 
 The sidebar also includes safe reset actions:
 
@@ -235,8 +262,9 @@ On Streamlit Cloud, upload documents in the app under `Upload Documents`. The `/
 After processing online, use the download buttons for:
 
 - Excel mapping file.
-- Renamed processed files ZIP.
+- Auto-labelled files ZIP.
 - Review required files ZIP.
+- Final-approved files ZIP.
 
 Important: Streamlit Cloud cannot directly browse files on your Windows or Mac computer. For real business use with local network folders and private documents, the local version is still recommended.
 

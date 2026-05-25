@@ -12,7 +12,7 @@ from typing import Optional
 import pandas as pd
 import pytesseract
 import streamlit as st
-from pdf2image import convert_from_path
+from pdf2image import convert_from_path, pdfinfo_from_path
 from PIL import Image, ImageEnhance, ImageFilter, ImageOps
 
 try:
@@ -29,11 +29,15 @@ except ImportError:
 
 APP_ROOT = Path(__file__).resolve().parent
 DEFAULT_INPUT_DIR = APP_ROOT / "01_Input_Files"
-PROCESSED_DIR = APP_ROOT / "02_Processed_Files"
+AUTO_LABELLED_DIR = APP_ROOT / "Auto_Labelled"
 REVIEW_DIR = APP_ROOT / "03_Review_Required"
 EXCEL_DIR = APP_ROOT / "04_Output_Excel"
 BACKUP_DIR = APP_ROOT / "05_Backup_Originals"
 CACHE_DIR = APP_ROOT / "06_OCR_Cache"
+FINAL_APPROVED_DIR = APP_ROOT / "Final_Approved"
+
+# Kept as a compatibility alias for older helper names and older deployments.
+PROCESSED_DIR = AUTO_LABELLED_DIR
 
 SUPPORTED_EXTENSIONS = {".jpg", ".jpeg", ".png", ".pdf"}
 REVIEW_CONFIDENCE_LIMIT = 70
@@ -73,11 +77,12 @@ def ensure_project_folders() -> None:
     """Create required folders if they do not already exist."""
     for folder in [
         DEFAULT_INPUT_DIR,
-        PROCESSED_DIR,
+        AUTO_LABELLED_DIR,
         REVIEW_DIR,
         EXCEL_DIR,
         BACKUP_DIR,
         CACHE_DIR,
+        FINAL_APPROVED_DIR,
     ]:
         folder.mkdir(parents=True, exist_ok=True)
 
@@ -87,14 +92,24 @@ def create_batch_id() -> str:
     return f"Batch_{datetime.now().strftime('%Y%m%d_%H%M%S')}"
 
 
+def batch_auto_labelled_dir(batch_id: str) -> Path:
+    """Return the auto-labelled holding folder for a batch."""
+    return AUTO_LABELLED_DIR / batch_id
+
+
 def batch_processed_dir(batch_id: str) -> Path:
-    """Return the processed folder for a batch."""
-    return PROCESSED_DIR / batch_id
+    """Compatibility wrapper for the auto-labelled batch folder."""
+    return batch_auto_labelled_dir(batch_id)
 
 
 def batch_review_dir(batch_id: str) -> Path:
     """Return the review folder for a batch."""
     return REVIEW_DIR / batch_id
+
+
+def batch_final_approved_dir(batch_id: str) -> Path:
+    """Return the final approved folder for a batch."""
+    return FINAL_APPROVED_DIR / batch_id
 
 
 def batch_mapping_path(batch_id: str) -> Path:
@@ -103,9 +118,10 @@ def batch_mapping_path(batch_id: str) -> Path:
 
 
 def ensure_batch_folders(batch_id: str) -> None:
-    """Create processed/review folders for a batch."""
-    batch_processed_dir(batch_id).mkdir(parents=True, exist_ok=True)
+    """Create workflow folders for a batch."""
+    batch_auto_labelled_dir(batch_id).mkdir(parents=True, exist_ok=True)
     batch_review_dir(batch_id).mkdir(parents=True, exist_ok=True)
+    batch_final_approved_dir(batch_id).mkdir(parents=True, exist_ok=True)
 
 
 def count_supported_files(folder: Path) -> int:
@@ -121,7 +137,7 @@ def count_excel_files(folder: Path) -> int:
 def list_batch_ids() -> list[str]:
     """List known batch ids from processed/review folders and mapping files."""
     batch_ids = set()
-    for root in [PROCESSED_DIR, REVIEW_DIR]:
+    for root in [AUTO_LABELLED_DIR, REVIEW_DIR, FINAL_APPROVED_DIR]:
         if root.exists():
             batch_ids.update(path.name for path in root.iterdir() if path.is_dir() and path.name.startswith("Batch_"))
     if EXCEL_DIR.exists():
@@ -1826,21 +1842,22 @@ def analyze_document(file_path: Path, include_ocr_text: bool = False, settings=N
 
 
 def process_file(file_path: Path, settings=None, batch_id: str = "") -> dict:
-    """Back up a file, analyze it, then move it to processed or review."""
+    """Back up a file, analyze it, then move it to auto-labelled or review."""
     result = analyze_document(file_path, settings=settings)
     result["Batch ID"] = batch_id
 
     try:
         backup_original(file_path)
-        processed_folder = batch_processed_dir(batch_id) if batch_id else PROCESSED_DIR
+        auto_labelled_folder = batch_auto_labelled_dir(batch_id) if batch_id else AUTO_LABELLED_DIR
         review_folder = batch_review_dir(batch_id) if batch_id else REVIEW_DIR
-        processed_folder.mkdir(parents=True, exist_ok=True)
+        auto_labelled_folder.mkdir(parents=True, exist_ok=True)
         review_folder.mkdir(parents=True, exist_ok=True)
 
         if result["Status"] == "Processed":
-            destination = unique_destination_path(processed_folder, result["New File Name"])
+            destination = unique_destination_path(auto_labelled_folder, result["New File Name"])
             shutil.move(str(file_path), destination)
             result["New File Name"] = destination.name
+            result["Status"] = "Auto Labelled"
         else:
             destination = unique_destination_path(review_folder, file_path.name)
             shutil.move(str(file_path), destination)
@@ -1919,14 +1936,14 @@ def apply_manual_review_correction(
     document_number: str,
     batch_id: str = "",
 ) -> tuple[dict, Path]:
-    """Rename a review file using manually corrected values and write an Excel row."""
+    """Rename a review file using manually corrected values and move it to auto-labelled."""
     result = build_manual_result(file_path, document_type, document_number)
     result["Batch ID"] = batch_id
 
     if result["Status"] != "Manually Processed":
         return result, Path("")
 
-    processed_folder = batch_processed_dir(batch_id) if batch_id else PROCESSED_DIR
+    processed_folder = batch_auto_labelled_dir(batch_id) if batch_id else AUTO_LABELLED_DIR
     processed_folder.mkdir(parents=True, exist_ok=True)
     destination = unique_destination_path(processed_folder, result["New File Name"])
     shutil.move(str(file_path), destination)
@@ -1935,16 +1952,210 @@ def apply_manual_review_correction(
     return result, output_path
 
 
-def load_preview_image(file_path: Path):
-    """Load an image preview, or the first PDF page, for the review screen."""
+def approve_current_filename(file_path: Path, batch_id: str, source_label: str, analysis: Optional[dict] = None, remarks: str = "") -> tuple[dict, Path]:
+    """Approve a file without changing its current file name."""
+    analysis = analysis or {}
+    final_folder = batch_final_approved_dir(batch_id) if batch_id else FINAL_APPROVED_DIR
+    final_folder.mkdir(parents=True, exist_ok=True)
+    destination = unique_destination_path(final_folder, file_path.name)
+    shutil.move(str(file_path), destination)
+    result = {
+        "Original File Name": analysis.get("Original File Name", file_path.name),
+        "New File Name": destination.name,
+        "Document Type": analysis.get("Document Type", ""),
+        "Template Detected": analysis.get("Template Detected", "Verification"),
+        "Extracted Invoice No": analysis.get("Extracted Invoice No", ""),
+        "Extracted Order No": analysis.get("Extracted Order No", ""),
+        "Extracted PO No": analysis.get("Extracted PO No", ""),
+        "Extracted Date": analysis.get("Extracted Date", ""),
+        "Customer/Hospital": analysis.get("Customer/Hospital", ""),
+        "Primary Number Used": analysis.get("Primary Number Used", ""),
+        "Number Source": "Verified",
+        "Classification Rule Used": f"Approved from {source_label}",
+        "PO Indicator Found": analysis.get("PO Indicator Found", ""),
+        "POD Indicator Found": analysis.get("POD Indicator Found", ""),
+        "Invoice Indicator Found": analysis.get("Invoice Indicator Found", ""),
+        "Orientation Used": analysis.get("Orientation Used", ""),
+        "OCR Quality Score": analysis.get("OCR Quality Score", ""),
+        "Processing Mode": "Verification",
+        "OCR Mode Used": "",
+        "OCR Calls Count": 0,
+        "Processing Time Seconds": 0,
+        "Early Stop Used": "",
+        "Cache Used": "",
+        "Confidence": 100,
+        "Status": "Approved",
+        "Remarks": remarks,
+        "Batch ID": batch_id,
+    }
+    output_path = save_mapping_excel([result], batch_id=batch_id)
+    return result, output_path
+
+
+def edit_and_approve_file(
+    file_path: Path,
+    document_type: str,
+    document_number: str,
+    batch_id: str = "",
+    source_label: str = "Manual Review",
+) -> tuple[dict, Path]:
+    """Rename a file with corrected values and move it to Final_Approved."""
+    result = build_manual_result(file_path, document_type, document_number)
+    result["Batch ID"] = batch_id
+
+    if result["Status"] != "Manually Processed":
+        return result, Path("")
+
+    final_folder = batch_final_approved_dir(batch_id) if batch_id else FINAL_APPROVED_DIR
+    final_folder.mkdir(parents=True, exist_ok=True)
+    destination = unique_destination_path(final_folder, result["New File Name"])
+    shutil.move(str(file_path), destination)
+    result["New File Name"] = destination.name
+    result["Status"] = "Edited & Approved"
+    result["Classification Rule Used"] = f"Edit & approve verification from {source_label}"
+    output_path = save_mapping_excel([result], batch_id=batch_id)
+    return result, output_path
+
+
+def send_auto_labelled_to_review(file_path: Path, batch_id: str) -> tuple[dict, Path]:
+    """Move an auto-labelled file back to Review Required for later correction."""
+    review_folder = batch_review_dir(batch_id) if batch_id else REVIEW_DIR
+    review_folder.mkdir(parents=True, exist_ok=True)
+    destination = unique_destination_path(review_folder, file_path.name)
+    shutil.move(str(file_path), destination)
+    result = {
+        "Original File Name": file_path.name,
+        "New File Name": "",
+        "Document Type": "",
+        "Template Detected": "Verification",
+        "Extracted Invoice No": "",
+        "Extracted Order No": "",
+        "Extracted PO No": "",
+        "Extracted Date": "",
+        "Customer/Hospital": "",
+        "Primary Number Used": "",
+        "Number Source": "",
+        "Classification Rule Used": "User sent auto-labelled file to review",
+        "PO Indicator Found": "",
+        "POD Indicator Found": "",
+        "Invoice Indicator Found": "",
+        "Orientation Used": "",
+        "OCR Quality Score": "",
+        "Processing Mode": "Verification",
+        "OCR Mode Used": "",
+        "OCR Calls Count": 0,
+        "Processing Time Seconds": 0,
+        "Early Stop Used": "",
+        "Cache Used": "",
+        "Confidence": "",
+        "Status": "Sent to Review",
+        "Remarks": "Auto-labelled file needs manual review",
+        "Batch ID": batch_id,
+    }
+    output_path = save_mapping_excel([result], batch_id=batch_id)
+    return result, output_path
+
+
+def get_pdf_page_count(file_path: Path) -> int:
+    """Return PDF page count for review navigation."""
+    try:
+        return int(pdfinfo_from_path(str(file_path)).get("Pages", 1))
+    except Exception:
+        return 1
+
+
+def load_preview_image(file_path: Path, page_number: int = 1):
+    """Load an image preview, or a selected PDF page, for the review screen."""
     try:
         if file_path.suffix.lower() == ".pdf":
-            pages = convert_from_path(str(file_path), dpi=100, first_page=1, last_page=1)
+            pages = convert_from_path(str(file_path), dpi=100, first_page=page_number, last_page=page_number)
             return pages[0] if pages else None
 
         return ImageOps.exif_transpose(Image.open(file_path))
     except Exception:
         return None
+
+
+def render_document_preview(file_path: Path, key_prefix: str) -> None:
+    """Render document preview with rotate, zoom, reset, and PDF page controls."""
+    active_file_key = f"{key_prefix}_active_file"
+    if st.session_state.get(active_file_key) != str(file_path):
+        st.session_state[active_file_key] = str(file_path)
+        st.session_state[f"{key_prefix}_rotation"] = 0
+        st.session_state[f"{key_prefix}_zoom"] = 1.0
+        st.session_state[f"{key_prefix}_page"] = 1
+
+    rotation_key = f"{key_prefix}_rotation"
+    zoom_key = f"{key_prefix}_zoom"
+    page_key = f"{key_prefix}_page"
+    page_count = get_pdf_page_count(file_path) if file_path.suffix.lower() == ".pdf" else 1
+    st.session_state[page_key] = max(1, min(int(st.session_state.get(page_key, 1)), page_count))
+
+    control_cols = st.columns(7)
+    if control_cols[0].button("Rotate left", key=f"{key_prefix}_rotate_left"):
+        st.session_state[rotation_key] = (int(st.session_state.get(rotation_key, 0)) + 90) % 360
+    if control_cols[1].button("Rotate right", key=f"{key_prefix}_rotate_right"):
+        st.session_state[rotation_key] = (int(st.session_state.get(rotation_key, 0)) - 90) % 360
+    if control_cols[2].button("Zoom in", key=f"{key_prefix}_zoom_in"):
+        st.session_state[zoom_key] = min(float(st.session_state.get(zoom_key, 1.0)) + 0.25, 3.0)
+    if control_cols[3].button("Zoom out", key=f"{key_prefix}_zoom_out"):
+        st.session_state[zoom_key] = max(float(st.session_state.get(zoom_key, 1.0)) - 0.25, 0.5)
+    if control_cols[4].button("Reset view", key=f"{key_prefix}_reset_view"):
+        st.session_state[rotation_key] = 0
+        st.session_state[zoom_key] = 1.0
+        st.session_state[page_key] = 1
+    if control_cols[5].button("Previous page", key=f"{key_prefix}_previous_page", disabled=page_count <= 1 or st.session_state[page_key] <= 1):
+        st.session_state[page_key] -= 1
+    if control_cols[6].button("Next page", key=f"{key_prefix}_next_page", disabled=page_count <= 1 or st.session_state[page_key] >= page_count):
+        st.session_state[page_key] += 1
+
+    preview_image = load_preview_image(file_path, st.session_state[page_key])
+    if preview_image is None:
+        st.warning("Preview is not available for this file.")
+        return
+
+    rotation = int(st.session_state.get(rotation_key, 0))
+    zoom = float(st.session_state.get(zoom_key, 1.0))
+    if rotation:
+        preview_image = preview_image.rotate(rotation, expand=True)
+    if zoom != 1.0:
+        width, height = preview_image.size
+        preview_image = preview_image.resize((max(1, int(width * zoom)), max(1, int(height * zoom))))
+
+    caption = file_path.name
+    if page_count > 1:
+        caption = f"{file_path.name} - page {st.session_state[page_key]} of {page_count}"
+    st.image(preview_image, caption=caption, use_container_width=True)
+
+
+def mapping_row_to_analysis(row: dict) -> dict:
+    """Convert an Excel mapping row into the review-analysis shape."""
+    return {column: "" if pd.isna(row.get(column, "")) else row.get(column, "") for column in OUTPUT_COLUMNS}
+
+
+def find_mapping_analysis(batch_id: str, file_path: Path, source_label: str) -> dict:
+    """Load previous analysis details for a batch file from the mapping Excel."""
+    mapping_path = batch_mapping_path(batch_id)
+    if not mapping_path.exists():
+        return {}
+
+    try:
+        dataframe = pd.read_excel(mapping_path).fillna("")
+    except Exception:
+        return {}
+
+    new_file_column = dataframe["New File Name"] if "New File Name" in dataframe.columns else pd.Series([""] * len(dataframe))
+    original_file_column = dataframe["Original File Name"] if "Original File Name" in dataframe.columns else pd.Series([""] * len(dataframe))
+
+    if source_label == "Auto Labelled":
+        matches = dataframe[new_file_column == file_path.name]
+    else:
+        matches = dataframe[(original_file_column == file_path.name) | (new_file_column == file_path.name)]
+
+    if matches.empty:
+        return {}
+
+    return mapping_row_to_analysis(matches.iloc[-1].to_dict())
 
 
 def find_supported_files(input_dir: Path) -> list[Path]:
@@ -1994,11 +2205,12 @@ def render_batch_downloads(batch_id: str) -> None:
         return
 
     mapping_path = batch_mapping_path(batch_id)
-    processed_files = find_supported_files(batch_processed_dir(batch_id))
+    auto_labelled_files = find_supported_files(batch_auto_labelled_dir(batch_id))
     review_files = find_supported_files(batch_review_dir(batch_id))
+    final_files = find_supported_files(batch_final_approved_dir(batch_id))
 
     st.caption(f"Downloads for {batch_id}")
-    download_col1, download_col2, download_col3 = st.columns(3)
+    download_col1, download_col2, download_col3, download_col4 = st.columns(4)
 
     with download_col1:
         if mapping_path.exists():
@@ -2013,16 +2225,16 @@ def render_batch_downloads(batch_id: str) -> None:
             st.button("Download Excel Mapping", disabled=True, key=f"download_excel_disabled_{batch_id}")
 
     with download_col2:
-        if processed_files:
+        if auto_labelled_files:
             st.download_button(
-                label=f"Download Processed Files ({len(processed_files)})",
-                data=make_zip_download(processed_files),
-                file_name=f"{batch_id}_processed_files.zip",
+                label=f"Download Auto Labelled ({len(auto_labelled_files)})",
+                data=make_zip_download(auto_labelled_files),
+                file_name=f"{batch_id}_auto_labelled_files.zip",
                 mime="application/zip",
-                key=f"download_processed_{batch_id}",
+                key=f"download_auto_labelled_{batch_id}",
             )
         else:
-            st.button("Download Processed Files (0)", disabled=True, key=f"download_processed_disabled_{batch_id}")
+            st.button("Download Auto Labelled (0)", disabled=True, key=f"download_auto_labelled_disabled_{batch_id}")
 
     with download_col3:
         if review_files:
@@ -2035,6 +2247,18 @@ def render_batch_downloads(batch_id: str) -> None:
             )
         else:
             st.button("Download Review Files (0)", disabled=True, key=f"download_review_disabled_{batch_id}")
+
+    with download_col4:
+        if final_files:
+            st.download_button(
+                label=f"Download Final Approved ({len(final_files)})",
+                data=make_zip_download(final_files),
+                file_name=f"{batch_id}_final_approved_files.zip",
+                mime="application/zip",
+                key=f"download_final_{batch_id}",
+            )
+        else:
+            st.button("Download Final Approved (0)", disabled=True, key=f"download_final_disabled_{batch_id}")
 
 
 def save_mapping_excel(results: list[dict], batch_id: str = "") -> Path:
@@ -2136,10 +2360,18 @@ def main() -> None:
     current_batch_id = st.session_state.get("current_batch_id", "")
     st.subheader("Upload Documents")
     st.caption("For the online app, upload files here. The server path in the sidebar is not a folder on your computer.")
+    upload_mode = st.radio(
+        "Upload mode",
+        options=["Individual files", "Combined scan PDF coming soon"],
+        horizontal=True,
+    )
+    if upload_mode == "Combined scan PDF coming soon":
+        st.info("Combined scan PDF splitting is planned. For now, upload individual files or a PDF that should stay as one document.")
     uploaded_files = st.file_uploader(
         "Upload JPG, JPEG, PNG, or PDF files",
         type=["jpg", "jpeg", "png", "pdf"],
         accept_multiple_files=True,
+        disabled=upload_mode == "Combined scan PDF coming soon",
     )
 
     uploaded_signature = tuple((uploaded_file.name, uploaded_file.size) for uploaded_file in uploaded_files or [])
@@ -2156,15 +2388,17 @@ def main() -> None:
 
     files = find_supported_files(input_dir)
     ocr_ready, missing_tools = check_ocr_setup(files)
-    processed_count = count_supported_files(batch_processed_dir(current_batch_id)) if current_batch_id else 0
+    auto_labelled_count = count_supported_files(batch_auto_labelled_dir(current_batch_id)) if current_batch_id else 0
     review_count = count_supported_files(batch_review_dir(current_batch_id)) if current_batch_id else 0
+    final_count = count_supported_files(batch_final_approved_dir(current_batch_id)) if current_batch_id else 0
     excel_count = count_excel_files(EXCEL_DIR)
 
-    col1, col2, col3, col4 = st.columns(4)
+    col1, col2, col3, col4, col5 = st.columns(5)
     col1.metric("Files found", len(files))
-    col2.metric("Processed folder", processed_count)
+    col2.metric("Auto Labelled", auto_labelled_count)
     col3.metric("Review folder", review_count)
-    col4.metric("Excel folder", excel_count)
+    col4.metric("Final Approved", final_count)
+    col5.metric("Excel folder", excel_count)
 
     st.subheader("Files Ready for Processing")
 
@@ -2214,21 +2448,21 @@ def main() -> None:
             )
 
         processed_downloads = [
-            batch_processed_dir(batch_id) / result["New File Name"]
+            batch_auto_labelled_dir(batch_id) / result["New File Name"]
             for result in results
-            if result.get("Status") == "Processed" and result.get("New File Name")
+            if result.get("Status") == "Auto Labelled" and result.get("New File Name")
         ]
         review_downloads = [
             batch_review_dir(batch_id) / result["Original File Name"]
             for result in results
-            if result.get("Status") != "Processed" and result.get("Original File Name")
+            if result.get("Status") == "Review Required" and result.get("Original File Name")
         ]
 
         if processed_downloads:
             st.download_button(
-                label="Download Renamed Processed Files",
+                label="Download Auto Labelled Files",
                 data=make_zip_download(processed_downloads),
-                file_name="processed_files.zip",
+                file_name="auto_labelled_files.zip",
                 mime="application/zip",
             )
 
@@ -2261,7 +2495,7 @@ def main() -> None:
         render_batch_downloads("")
 
     st.divider()
-    st.subheader("Manual Review Correction")
+    st.subheader("Review & Verification")
 
     known_batches = list_batch_ids()
     if current_batch_id and current_batch_id not in known_batches:
@@ -2271,68 +2505,49 @@ def main() -> None:
         st.info("No review batches are available yet.")
         return
 
-    default_batch_index = known_batches.index(current_batch_id) if current_batch_id in known_batches else 0
-    selected_review_batch = st.selectbox(
-        "Review batch",
-        options=known_batches,
-        index=default_batch_index,
-        help="Current batch is selected by default. Choose an older batch only when you want to review old files.",
-    )
-    selected_review_dir = batch_review_dir(selected_review_batch)
+    review_top_col1, review_top_col2 = st.columns(2)
+    with review_top_col1:
+        default_batch_index = known_batches.index(current_batch_id) if current_batch_id in known_batches else 0
+        selected_review_batch = st.selectbox(
+            "Review batch",
+            options=known_batches,
+            index=default_batch_index,
+            help="Current batch is selected by default. Choose an older batch only when you want to review old files.",
+        )
+    with review_top_col2:
+        review_source = st.radio(
+            "Review queue",
+            options=["Auto Labelled", "Review Required"],
+            horizontal=True,
+            help="Auto Labelled files need approval before they enter Final Approved.",
+        )
+
+    selected_review_dir = batch_auto_labelled_dir(selected_review_batch) if review_source == "Auto Labelled" else batch_review_dir(selected_review_batch)
     review_files = find_supported_files(selected_review_dir)
     if not review_files:
-        st.info(f"No files are waiting in the review folder for {selected_review_batch}.")
+        st.info(f"No files are waiting in {review_source} for {selected_review_batch}.")
         return
 
     selected_review_name = st.selectbox(
         "Review file",
         options=[file_path.name for file_path in review_files],
-        help="Select a file from the selected batch and enter corrected values.",
+        help="Select a file from the selected queue.",
     )
     selected_review_file = selected_review_dir / selected_review_name
 
-    preview_image = load_preview_image(selected_review_file)
-    if preview_image is not None:
-        st.image(preview_image, caption=selected_review_name, use_container_width=True)
-
+    mapped_analysis = find_mapping_analysis(selected_review_batch, selected_review_file, review_source)
     cached_review = load_cached_analysis(selected_review_file, processing_settings)
-    if cached_review:
+    if mapped_analysis:
+        review_analysis = mapped_analysis
+        review_analysis["OCR Text"] = cached_review.get("ocr_text", "") if cached_review else ""
+    elif cached_review:
         review_analysis = cached_review["result"]
         review_analysis["Cache Used"] = "Yes"
         review_analysis["OCR Text"] = cached_review.get("ocr_text", "")
     else:
         review_analysis = filename_only_candidate(selected_review_file, processing_settings, time.time())
         review_analysis["OCR Text"] = ""
-        review_analysis["Remarks"] = (review_analysis.get("Remarks", "") + "; Loaded filename-only suggestion. Click Re-run OCR for this file to analyze text.").strip("; ")
-
-    rerun_ocr = st.button("Re-run OCR for this file")
-    if rerun_ocr:
-        with st.spinner("Re-running OCR for selected review file..."):
-            review_analysis = analyze_document(
-                selected_review_file,
-                include_ocr_text=True,
-                settings=processing_settings,
-                force_ocr=True,
-            )
-
-    st.write("Suggested review details")
-    st.dataframe(
-        pd.DataFrame(
-            [
-                {
-                    "Template Detected": review_analysis.get("Template Detected", ""),
-                    "Suggested Type": review_analysis.get("Document Type", ""),
-                    "Primary Number": review_analysis.get("Primary Number Used", ""),
-                    "Confidence": review_analysis.get("Confidence", ""),
-                    "Status": review_analysis.get("Status", ""),
-                    "Remarks": review_analysis.get("Remarks", ""),
-                }
-            ]
-        ),
-        use_container_width=True,
-        hide_index=True,
-    )
-    st.text_area("OCR text", value=review_analysis.get("OCR Text", ""), height=220)
+        review_analysis["Remarks"] = (review_analysis.get("Remarks", "") + "; Loaded filename-only suggestion. Use Re-run OCR from Advanced/Debug if needed.").strip("; ")
 
     document_type_options = ["POD", "Purchase Invoice", "Purchase Order"]
     suggested_type = review_analysis.get("Document Type", "POD")
@@ -2345,43 +2560,97 @@ def main() -> None:
             or review_analysis.get("Extracted Order No", "")
         )
 
-    manual_col1, manual_col2 = st.columns(2)
-    with manual_col1:
+    left_col, right_col = st.columns([1.15, 0.85])
+    with left_col:
+        st.write("Document preview")
+        render_document_preview(selected_review_file, f"preview_{selected_review_batch}_{review_source.replace(' ', '_')}")
+
+    with right_col:
+        st.write("Correction form")
+        st.dataframe(
+            pd.DataFrame(
+                [
+                    {
+                        "Template": review_analysis.get("Template Detected", ""),
+                        "Suggested Type": review_analysis.get("Document Type", ""),
+                        "Suggested Number": suggested_number,
+                        "Confidence": review_analysis.get("Confidence", ""),
+                        "Status": review_analysis.get("Status", ""),
+                    }
+                ]
+            ),
+            use_container_width=True,
+            hide_index=True,
+        )
+        if review_analysis.get("Remarks", ""):
+            st.warning(str(review_analysis.get("Remarks", "")))
+
         manual_document_type = st.selectbox(
             "Correct document type",
             options=document_type_options,
             index=suggested_index,
         )
 
-    with manual_col2:
         manual_document_number = st.text_input("Document number", value=suggested_number)
 
-    preview_invoice_no = manual_document_number if manual_document_type in {"POD", "Purchase Invoice"} else ""
-    preview_order_no = manual_document_number if manual_document_type == "Purchase Order" else ""
+        preview_invoice_no = manual_document_number if manual_document_type in {"POD", "Purchase Invoice"} else ""
+        preview_order_no = manual_document_number if manual_document_type == "Purchase Order" else ""
 
-    preview_name = build_new_filename(
-        manual_document_type,
-        preview_invoice_no,
-        preview_order_no,
-        preview_order_no,
-        "",
-        selected_review_file.suffix,
-    )
-    st.caption(f"Corrected file name preview: {preview_name}")
-
-    if st.button("Apply Manual Correction"):
-        result, manual_excel = apply_manual_review_correction(
-            selected_review_file,
+        preview_name = build_new_filename(
             manual_document_type,
-            manual_document_number,
-            batch_id=selected_review_batch,
+            preview_invoice_no,
+            preview_order_no,
+            preview_order_no,
+            "",
+            selected_review_file.suffix,
         )
+        st.caption(f"Approved file name preview: {preview_name}")
 
-        if result["Status"] == "Manually Processed":
-            st.success(f"Manual correction saved: {result['New File Name']}")
-            st.write(f"Excel mapping created: {manual_excel.name}")
-        else:
-            st.error(result["Remarks"] or "Manual correction could not be applied.")
+        action_col1, action_col2 = st.columns(2)
+        with action_col1:
+            if st.button("Approve", type="primary", disabled=review_source != "Auto Labelled"):
+                result, manual_excel = approve_current_filename(
+                    selected_review_file,
+                    selected_review_batch,
+                    review_source,
+                    analysis=review_analysis,
+                    remarks="Auto-labelled file approved without edit",
+                )
+                st.success(f"Approved: {result['New File Name']}")
+                st.write(f"Excel mapping updated: {manual_excel.name}")
+
+        with action_col2:
+            if st.button("Edit & Approve"):
+                result, manual_excel = edit_and_approve_file(
+                    selected_review_file,
+                    manual_document_type,
+                    manual_document_number,
+                    batch_id=selected_review_batch,
+                    source_label=review_source,
+                )
+
+                if result["Status"] == "Edited & Approved":
+                    st.success(f"Approved with edits: {result['New File Name']}")
+                    st.write(f"Excel mapping updated: {manual_excel.name}")
+                else:
+                    st.error(result["Remarks"] or "Edited approval could not be applied.")
+
+        if st.button("Send to Review", disabled=review_source != "Auto Labelled"):
+            result, manual_excel = send_auto_labelled_to_review(selected_review_file, selected_review_batch)
+            st.warning(f"Moved to Review Required: {result['Original File Name']}")
+            st.write(f"Excel mapping updated: {manual_excel.name}")
+
+        with st.expander("Advanced / Debug"):
+            rerun_ocr = st.button("Re-run OCR for this file")
+            if rerun_ocr:
+                with st.spinner("Re-running OCR for selected review file..."):
+                    review_analysis = analyze_document(
+                        selected_review_file,
+                        include_ocr_text=True,
+                        settings=processing_settings,
+                        force_ocr=True,
+                    )
+            st.text_area("OCR text", value=review_analysis.get("OCR Text", ""), height=220)
 
 
 if __name__ == "__main__":
