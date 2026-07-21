@@ -1,0 +1,688 @@
+<!DOCTYPE html><html><head><meta charset="UTF-8">
+<title>DN Associates — Purchase Invoice Review</title><style>
+*{box-sizing:border-box;margin:0;padding:0;font-family:'Segoe UI',system-ui,sans-serif}
+body{background:#f0f2f5;color:#1a1a1a}
+.h{background:linear-gradient(135deg,#1e3a5f,#2d5a87);color:#fff;padding:16px 28px;position:sticky;top:0;z-index:9;display:flex;justify-content:space-between;align-items:center}
+.h h1{font-size:20px}.h .s{font-size:12px;opacity:.9}
+.h button{padding:8px 14px;border:0;border-radius:6px;font-weight:600;cursor:pointer;margin-left:8px}
+.ex{background:#34d399;color:#064e3b}
+.lg{display:flex;gap:14px;padding:9px 28px;background:#fff;border-bottom:1px solid #e5e7eb;font-size:12px;font-weight:600}
+.lg span{padding:3px 10px;border-radius:10px}
+.g0{background:#d1fae5;color:#065f46}.a0{background:#fef9c3;color:#854d0e}.r0{background:#fee2e2;color:#991b1b}
+.ct{max-width:1400px;margin:0 auto;padding:18px}
+.card{background:#fff;border-radius:10px;margin-bottom:14px;box-shadow:0 1px 4px rgba(0,0,0,.1);overflow:hidden;border-left:6px solid #d1d5db}
+.l-GREEN{border-left-color:#34d399}.l-YELLOW{border-left-color:#facc15}.l-ORANGE{border-left-color:#fb923c}.l-RED{border-left-color:#f87171}.l-GREY,.l-ERROR{border-left-color:#9ca3af}
+.hd{padding:11px 18px;background:#f9fafb;border-bottom:1px solid #e5e7eb;display:flex;gap:12px;align-items:center}
+.n{font-weight:700;color:#6b7280}.fn{font-weight:600;flex:1}
+.chip{padding:4px 11px;border-radius:11px;font-size:12px;font-weight:700}
+.chip-GREEN{background:#d1fae5;color:#065f46}.chip-YELLOW{background:#fef9c3;color:#854d0e}.chip-ORANGE{background:#ffedd5;color:#9a3412}.chip-RED{background:#fee2e2;color:#991b1b}.chip-GREY,.chip-ERROR{background:#e5e7eb;color:#6b7280}
+.vb{padding:4px 11px;border-radius:11px;font-size:11px;font-weight:700;text-transform:uppercase;background:#e5e7eb;color:#6b7280}
+.vb.correct{background:#d1fae5;color:#065f46}.vb.wrong{background:#fee2e2;color:#991b1b}.vb.partial{background:#fef3c7;color:#92400e}
+.bd{display:flex;gap:18px;padding:16px 18px}.ip{flex:0 0 50%;max-height:680px;overflow:auto}
+.doc-img{width:100%;border:1px solid #e5e7eb;border-radius:4px;cursor:zoom-in}
+.doc-img.zoom{position:fixed;inset:0;width:100vw;height:100vh;object-fit:contain;z-index:99;background:rgba(0,0,0,.85);cursor:zoom-out}
+.no-img{padding:36px;background:#fef2f2;color:#991b1b;text-align:center;border-radius:4px}
+.fp{flex:1}.big{font-size:25px;font-weight:800;color:#1e3a5f;letter-spacing:.5px}
+.big .none{font-size:15px;color:#9ca3af}.lab{font-size:12px;color:#6b7280;margin-bottom:12px}
+.engs{display:flex;flex-direction:column;gap:6px;margin-bottom:12px}
+.eng{display:flex;justify-content:space-between;padding:8px 12px;border-radius:6px;font-size:14px;border:1px solid #e5e7eb}
+.eng span:first-child{color:#6b7280;font-weight:600}.eng span:last-child{font-weight:700}
+.eng-match{background:#f0fdf4;border-color:#bbf7d0}.eng-match span:last-child{color:#15803d}
+.eng-conflict{background:#fef2f2;border-color:#fecaca}.eng-conflict span:last-child{color:#b91c1c}
+.eng-silent span:last-child{color:#9ca3af}
+.pick{background:#fff7ed;border:1px solid #fed7aa;border-radius:8px;padding:11px;margin-bottom:12px;font-size:14px;color:#9a3412}
+.rev{border-top:1px solid #e5e7eb;padding-top:11px}.vl{font-weight:600;font-size:13px;color:#6b7280;margin-right:6px}
+.bt{padding:6px 15px;border:2px solid transparent;border-radius:6px;font-weight:600;font-size:13px;cursor:pointer;margin-right:6px}
+.bc{background:#ecfdf5;color:#065f46;border-color:#a7f3d0}.bc.on,.bc:hover{background:#34d399;color:#fff}
+.bw{background:#fef2f2;color:#991b1b;border-color:#fecaca}.bw.on,.bw:hover{background:#f87171;color:#fff}
+.bp{background:#fffbeb;color:#92400e;border-color:#fde68a}.bp.on,.bp:hover{background:#fbbf24;color:#fff}
+.nr label{font-size:12px;color:#6b7280;display:block;margin:6px 0 2px}.nr input{width:100%;padding:6px 10px;border:1px solid #d1d5db;border-radius:4px;font-size:13px}
+@media(max-width:900px){.bd{flex-direction:column}.ip{flex:none;max-height:380px}}
+</style></head><body>
+<div class="h"><div><h1>DN Associates — Purchase Invoice Review</h1>
+<div class="s">45 files · field: Invoice No · <span id="rv">0</span>/45 reviewed</div></div>
+<div><button class="ex" onclick="ex()">Export Ground Truth CSV</button></div></div>
+<div class="lg"><span class="g0">GREEN 8</span><span class="a0">AMBER 10</span><span class="r0">RED/GREY 27 · scrutinise</span></div>
+<div class="ct"><div class="card l-YELLOW" id="c0">
+<div class="hd"><span class="n">#1</span><span class="fn">SD25090665290.pdf</span>
+<span class="chip chip-YELLOW">Single source — verify · 85</span>
+<span class="vb" id="b0">Pending</span></div>
+<div class="bd"><div class="ip"><div class="no-img">No preview: SD25090665290.pdf</div></div><div class="fp">
+<div class="big">SD2509065290</div>
+<div class="lab">Invoice No</div>
+<div class="engs"><div class="eng eng-match"><span>PaddleOCR</span><span>SD2509065290 ✓</span></div><div class="eng eng-silent"><span>Tesseract</span><span>— none</span></div></div>
+
+<div class="rev"><span class="vl">Verdict:</span>
+<button class="bt bc" onclick="sv(0,'correct')">Correct</button>
+<button class="bt bw" onclick="sv(0,'wrong')">Wrong</button>
+<button class="bt bp" onclick="sv(0,'partial')">Partial</button>
+<div class="nr"><label>Correct Invoice No (if wrong):</label><input id="cr0" placeholder="blank if right">
+<label>Notes:</label><input id="nt0" placeholder="optional"></div></div></div></div></div><div class="card l-GREEN" id="c1">
+<div class="hd"><span class="n">#2</span><span class="fn">SD2509081980.pdf</span>
+<span class="chip chip-GREEN">Cross-confirmed · 100</span>
+<span class="vb" id="b1">Pending</span></div>
+<div class="bd"><div class="ip"><div class="no-img">No preview: SD2509081980.pdf</div></div><div class="fp">
+<div class="big">SD2509081980</div>
+<div class="lab">Invoice No</div>
+<div class="engs"><div class="eng eng-match"><span>PaddleOCR</span><span>SD2509081980 ✓</span></div><div class="eng eng-match"><span>Tesseract</span><span>SD2509081980 ✓</span></div></div>
+
+<div class="rev"><span class="vl">Verdict:</span>
+<button class="bt bc" onclick="sv(1,'correct')">Correct</button>
+<button class="bt bw" onclick="sv(1,'wrong')">Wrong</button>
+<button class="bt bp" onclick="sv(1,'partial')">Partial</button>
+<div class="nr"><label>Correct Invoice No (if wrong):</label><input id="cr1" placeholder="blank if right">
+<label>Notes:</label><input id="nt1" placeholder="optional"></div></div></div></div></div><div class="card l-YELLOW" id="c2">
+<div class="hd"><span class="n">#3</span><span class="fn">SD2509081981.pdf</span>
+<span class="chip chip-YELLOW">Single source — verify · 85</span>
+<span class="vb" id="b2">Pending</span></div>
+<div class="bd"><div class="ip"><div class="no-img">No preview: SD2509081981.pdf</div></div><div class="fp">
+<div class="big">SD2509081981</div>
+<div class="lab">Invoice No</div>
+<div class="engs"><div class="eng eng-match"><span>PaddleOCR</span><span>SD2509081981 ✓</span></div><div class="eng eng-silent"><span>Tesseract</span><span>— none</span></div></div>
+
+<div class="rev"><span class="vl">Verdict:</span>
+<button class="bt bc" onclick="sv(2,'correct')">Correct</button>
+<button class="bt bw" onclick="sv(2,'wrong')">Wrong</button>
+<button class="bt bp" onclick="sv(2,'partial')">Partial</button>
+<div class="nr"><label>Correct Invoice No (if wrong):</label><input id="cr2" placeholder="blank if right">
+<label>Notes:</label><input id="nt2" placeholder="optional"></div></div></div></div></div><div class="card l-YELLOW" id="c3">
+<div class="hd"><span class="n">#4</span><span class="fn">SD2509081983.pdf</span>
+<span class="chip chip-YELLOW">Single source — verify · 85</span>
+<span class="vb" id="b3">Pending</span></div>
+<div class="bd"><div class="ip"><div class="no-img">No preview: SD2509081983.pdf</div></div><div class="fp">
+<div class="big">SD2509081983</div>
+<div class="lab">Invoice No</div>
+<div class="engs"><div class="eng eng-match"><span>PaddleOCR</span><span>SD2509081983 ✓</span></div><div class="eng eng-silent"><span>Tesseract</span><span>— none</span></div></div>
+
+<div class="rev"><span class="vl">Verdict:</span>
+<button class="bt bc" onclick="sv(3,'correct')">Correct</button>
+<button class="bt bw" onclick="sv(3,'wrong')">Wrong</button>
+<button class="bt bp" onclick="sv(3,'partial')">Partial</button>
+<div class="nr"><label>Correct Invoice No (if wrong):</label><input id="cr3" placeholder="blank if right">
+<label>Notes:</label><input id="nt3" placeholder="optional"></div></div></div></div></div><div class="card l-YELLOW" id="c4">
+<div class="hd"><span class="n">#5</span><span class="fn">SD2509081984.pdf</span>
+<span class="chip chip-YELLOW">Single source — verify · 85</span>
+<span class="vb" id="b4">Pending</span></div>
+<div class="bd"><div class="ip"><div class="no-img">No preview: SD2509081984.pdf</div></div><div class="fp">
+<div class="big">SD2509081984</div>
+<div class="lab">Invoice No</div>
+<div class="engs"><div class="eng eng-match"><span>PaddleOCR</span><span>SD2509081984 ✓</span></div><div class="eng eng-silent"><span>Tesseract</span><span>— none</span></div></div>
+
+<div class="rev"><span class="vl">Verdict:</span>
+<button class="bt bc" onclick="sv(4,'correct')">Correct</button>
+<button class="bt bw" onclick="sv(4,'wrong')">Wrong</button>
+<button class="bt bp" onclick="sv(4,'partial')">Partial</button>
+<div class="nr"><label>Correct Invoice No (if wrong):</label><input id="cr4" placeholder="blank if right">
+<label>Notes:</label><input id="nt4" placeholder="optional"></div></div></div></div></div><div class="card l-GREY" id="c5">
+<div class="hd"><span class="n">#6</span><span class="fn">SD2509082194.pdf</span>
+<span class="chip chip-GREY">No extraction — manual · 0</span>
+<span class="vb" id="b5">Pending</span></div>
+<div class="bd"><div class="ip"><div class="no-img">No preview: SD2509082194.pdf</div></div><div class="fp">
+<div class="big"><span class=none>no extraction</span></div>
+<div class="lab">Invoice No</div>
+<div class="engs"><div class="eng eng-silent"><span>PaddleOCR</span><span>— none</span></div><div class="eng eng-silent"><span>Tesseract</span><span>— none</span></div></div>
+
+<div class="rev"><span class="vl">Verdict:</span>
+<button class="bt bc" onclick="sv(5,'correct')">Correct</button>
+<button class="bt bw" onclick="sv(5,'wrong')">Wrong</button>
+<button class="bt bp" onclick="sv(5,'partial')">Partial</button>
+<div class="nr"><label>Correct Invoice No (if wrong):</label><input id="cr5" placeholder="blank if right">
+<label>Notes:</label><input id="nt5" placeholder="optional"></div></div></div></div></div><div class="card l-GREEN" id="c6">
+<div class="hd"><span class="n">#7</span><span class="fn">SD2509082195.pdf</span>
+<span class="chip chip-GREEN">Cross-confirmed · 100</span>
+<span class="vb" id="b6">Pending</span></div>
+<div class="bd"><div class="ip"><div class="no-img">No preview: SD2509082195.pdf</div></div><div class="fp">
+<div class="big">SD2509082195</div>
+<div class="lab">Invoice No</div>
+<div class="engs"><div class="eng eng-match"><span>PaddleOCR</span><span>SD2509082195 ✓</span></div><div class="eng eng-match"><span>Tesseract</span><span>SD2509082195 ✓</span></div></div>
+
+<div class="rev"><span class="vl">Verdict:</span>
+<button class="bt bc" onclick="sv(6,'correct')">Correct</button>
+<button class="bt bw" onclick="sv(6,'wrong')">Wrong</button>
+<button class="bt bp" onclick="sv(6,'partial')">Partial</button>
+<div class="nr"><label>Correct Invoice No (if wrong):</label><input id="cr6" placeholder="blank if right">
+<label>Notes:</label><input id="nt6" placeholder="optional"></div></div></div></div></div><div class="card l-GREEN" id="c7">
+<div class="hd"><span class="n">#8</span><span class="fn">SD2509082196.pdf</span>
+<span class="chip chip-GREEN">Cross-confirmed · 100</span>
+<span class="vb" id="b7">Pending</span></div>
+<div class="bd"><div class="ip"><div class="no-img">No preview: SD2509082196.pdf</div></div><div class="fp">
+<div class="big">SD2509082196</div>
+<div class="lab">Invoice No</div>
+<div class="engs"><div class="eng eng-match"><span>PaddleOCR</span><span>SD2509082196 ✓</span></div><div class="eng eng-match"><span>Tesseract</span><span>SD2509082196 ✓</span></div></div>
+
+<div class="rev"><span class="vl">Verdict:</span>
+<button class="bt bc" onclick="sv(7,'correct')">Correct</button>
+<button class="bt bw" onclick="sv(7,'wrong')">Wrong</button>
+<button class="bt bp" onclick="sv(7,'partial')">Partial</button>
+<div class="nr"><label>Correct Invoice No (if wrong):</label><input id="cr7" placeholder="blank if right">
+<label>Notes:</label><input id="nt7" placeholder="optional"></div></div></div></div></div><div class="card l-GREEN" id="c8">
+<div class="hd"><span class="n">#9</span><span class="fn">SD2509082615.pdf</span>
+<span class="chip chip-GREEN">Cross-confirmed · 100</span>
+<span class="vb" id="b8">Pending</span></div>
+<div class="bd"><div class="ip"><div class="no-img">No preview: SD2509082615.pdf</div></div><div class="fp">
+<div class="big">SD2509082615</div>
+<div class="lab">Invoice No</div>
+<div class="engs"><div class="eng eng-match"><span>PaddleOCR</span><span>SD2509082615 ✓</span></div><div class="eng eng-match"><span>Tesseract</span><span>SD2509082615 ✓</span></div></div>
+
+<div class="rev"><span class="vl">Verdict:</span>
+<button class="bt bc" onclick="sv(8,'correct')">Correct</button>
+<button class="bt bw" onclick="sv(8,'wrong')">Wrong</button>
+<button class="bt bp" onclick="sv(8,'partial')">Partial</button>
+<div class="nr"><label>Correct Invoice No (if wrong):</label><input id="cr8" placeholder="blank if right">
+<label>Notes:</label><input id="nt8" placeholder="optional"></div></div></div></div></div><div class="card l-GREY" id="c9">
+<div class="hd"><span class="n">#10</span><span class="fn">SD2509082616.pdf</span>
+<span class="chip chip-GREY">No extraction — manual · 0</span>
+<span class="vb" id="b9">Pending</span></div>
+<div class="bd"><div class="ip"><div class="no-img">No preview: SD2509082616.pdf</div></div><div class="fp">
+<div class="big"><span class=none>no extraction</span></div>
+<div class="lab">Invoice No</div>
+<div class="engs"><div class="eng eng-silent"><span>PaddleOCR</span><span>— none</span></div><div class="eng eng-silent"><span>Tesseract</span><span>— none</span></div></div>
+
+<div class="rev"><span class="vl">Verdict:</span>
+<button class="bt bc" onclick="sv(9,'correct')">Correct</button>
+<button class="bt bw" onclick="sv(9,'wrong')">Wrong</button>
+<button class="bt bp" onclick="sv(9,'partial')">Partial</button>
+<div class="nr"><label>Correct Invoice No (if wrong):</label><input id="cr9" placeholder="blank if right">
+<label>Notes:</label><input id="nt9" placeholder="optional"></div></div></div></div></div><div class="card l-YELLOW" id="c10">
+<div class="hd"><span class="n">#11</span><span class="fn">SD2509082723.pdf</span>
+<span class="chip chip-YELLOW">Single source — verify · 85</span>
+<span class="vb" id="b10">Pending</span></div>
+<div class="bd"><div class="ip"><div class="no-img">No preview: SD2509082723.pdf</div></div><div class="fp">
+<div class="big">SD2509082723</div>
+<div class="lab">Invoice No</div>
+<div class="engs"><div class="eng eng-match"><span>PaddleOCR</span><span>SD2509082723 ✓</span></div><div class="eng eng-silent"><span>Tesseract</span><span>— none</span></div></div>
+
+<div class="rev"><span class="vl">Verdict:</span>
+<button class="bt bc" onclick="sv(10,'correct')">Correct</button>
+<button class="bt bw" onclick="sv(10,'wrong')">Wrong</button>
+<button class="bt bp" onclick="sv(10,'partial')">Partial</button>
+<div class="nr"><label>Correct Invoice No (if wrong):</label><input id="cr10" placeholder="blank if right">
+<label>Notes:</label><input id="nt10" placeholder="optional"></div></div></div></div></div><div class="card l-YELLOW" id="c11">
+<div class="hd"><span class="n">#12</span><span class="fn">SD2509082724.pdf</span>
+<span class="chip chip-YELLOW">Single source — verify · 85</span>
+<span class="vb" id="b11">Pending</span></div>
+<div class="bd"><div class="ip"><div class="no-img">No preview: SD2509082724.pdf</div></div><div class="fp">
+<div class="big">SD2509082724</div>
+<div class="lab">Invoice No</div>
+<div class="engs"><div class="eng eng-match"><span>PaddleOCR</span><span>SD2509082724 ✓</span></div><div class="eng eng-silent"><span>Tesseract</span><span>— none</span></div></div>
+
+<div class="rev"><span class="vl">Verdict:</span>
+<button class="bt bc" onclick="sv(11,'correct')">Correct</button>
+<button class="bt bw" onclick="sv(11,'wrong')">Wrong</button>
+<button class="bt bp" onclick="sv(11,'partial')">Partial</button>
+<div class="nr"><label>Correct Invoice No (if wrong):</label><input id="cr11" placeholder="blank if right">
+<label>Notes:</label><input id="nt11" placeholder="optional"></div></div></div></div></div><div class="card l-GREEN" id="c12">
+<div class="hd"><span class="n">#13</span><span class="fn">SD2509083368.pdf</span>
+<span class="chip chip-GREEN">Cross-confirmed · 100</span>
+<span class="vb" id="b12">Pending</span></div>
+<div class="bd"><div class="ip"><div class="no-img">No preview: SD2509083368.pdf</div></div><div class="fp">
+<div class="big">SD2509083368</div>
+<div class="lab">Invoice No</div>
+<div class="engs"><div class="eng eng-match"><span>PaddleOCR</span><span>SD2509083368 ✓</span></div><div class="eng eng-match"><span>Tesseract</span><span>SD2509083368 ✓</span></div></div>
+
+<div class="rev"><span class="vl">Verdict:</span>
+<button class="bt bc" onclick="sv(12,'correct')">Correct</button>
+<button class="bt bw" onclick="sv(12,'wrong')">Wrong</button>
+<button class="bt bp" onclick="sv(12,'partial')">Partial</button>
+<div class="nr"><label>Correct Invoice No (if wrong):</label><input id="cr12" placeholder="blank if right">
+<label>Notes:</label><input id="nt12" placeholder="optional"></div></div></div></div></div><div class="card l-GREEN" id="c13">
+<div class="hd"><span class="n">#14</span><span class="fn">SD2509083641.pdf</span>
+<span class="chip chip-GREEN">Cross-confirmed · 100</span>
+<span class="vb" id="b13">Pending</span></div>
+<div class="bd"><div class="ip"><div class="no-img">No preview: SD2509083641.pdf</div></div><div class="fp">
+<div class="big">SD2509083641</div>
+<div class="lab">Invoice No</div>
+<div class="engs"><div class="eng eng-match"><span>PaddleOCR</span><span>SD2509083641 ✓</span></div><div class="eng eng-match"><span>Tesseract</span><span>SD2509083641 ✓</span></div></div>
+
+<div class="rev"><span class="vl">Verdict:</span>
+<button class="bt bc" onclick="sv(13,'correct')">Correct</button>
+<button class="bt bw" onclick="sv(13,'wrong')">Wrong</button>
+<button class="bt bp" onclick="sv(13,'partial')">Partial</button>
+<div class="nr"><label>Correct Invoice No (if wrong):</label><input id="cr13" placeholder="blank if right">
+<label>Notes:</label><input id="nt13" placeholder="optional"></div></div></div></div></div><div class="card l-GREEN" id="c14">
+<div class="hd"><span class="n">#15</span><span class="fn">SD2509083644.pdf</span>
+<span class="chip chip-GREEN">Cross-confirmed · 100</span>
+<span class="vb" id="b14">Pending</span></div>
+<div class="bd"><div class="ip"><div class="no-img">No preview: SD2509083644.pdf</div></div><div class="fp">
+<div class="big">SD2509083644</div>
+<div class="lab">Invoice No</div>
+<div class="engs"><div class="eng eng-match"><span>PaddleOCR</span><span>SD2509083644 ✓</span></div><div class="eng eng-match"><span>Tesseract</span><span>SD2509083644 ✓</span></div></div>
+
+<div class="rev"><span class="vl">Verdict:</span>
+<button class="bt bc" onclick="sv(14,'correct')">Correct</button>
+<button class="bt bw" onclick="sv(14,'wrong')">Wrong</button>
+<button class="bt bp" onclick="sv(14,'partial')">Partial</button>
+<div class="nr"><label>Correct Invoice No (if wrong):</label><input id="cr14" placeholder="blank if right">
+<label>Notes:</label><input id="nt14" placeholder="optional"></div></div></div></div></div><div class="card l-GREEN" id="c15">
+<div class="hd"><span class="n">#16</span><span class="fn">SD2509083960.pdf</span>
+<span class="chip chip-GREEN">Cross-confirmed · 100</span>
+<span class="vb" id="b15">Pending</span></div>
+<div class="bd"><div class="ip"><div class="no-img">No preview: SD2509083960.pdf</div></div><div class="fp">
+<div class="big">SD2509083960</div>
+<div class="lab">Invoice No</div>
+<div class="engs"><div class="eng eng-match"><span>PaddleOCR</span><span>SD2509083960 ✓</span></div><div class="eng eng-match"><span>Tesseract</span><span>SD2509083960 ✓</span></div></div>
+
+<div class="rev"><span class="vl">Verdict:</span>
+<button class="bt bc" onclick="sv(15,'correct')">Correct</button>
+<button class="bt bw" onclick="sv(15,'wrong')">Wrong</button>
+<button class="bt bp" onclick="sv(15,'partial')">Partial</button>
+<div class="nr"><label>Correct Invoice No (if wrong):</label><input id="cr15" placeholder="blank if right">
+<label>Notes:</label><input id="nt15" placeholder="optional"></div></div></div></div></div><div class="card l-YELLOW" id="c16">
+<div class="hd"><span class="n">#17</span><span class="fn">SD2509083974.pdf</span>
+<span class="chip chip-YELLOW">Single source — verify · 85</span>
+<span class="vb" id="b16">Pending</span></div>
+<div class="bd"><div class="ip"><div class="no-img">No preview: SD2509083974.pdf</div></div><div class="fp">
+<div class="big">SD2509083974</div>
+<div class="lab">Invoice No</div>
+<div class="engs"><div class="eng eng-match"><span>PaddleOCR</span><span>SD2509083974 ✓</span></div><div class="eng eng-silent"><span>Tesseract</span><span>— none</span></div></div>
+
+<div class="rev"><span class="vl">Verdict:</span>
+<button class="bt bc" onclick="sv(16,'correct')">Correct</button>
+<button class="bt bw" onclick="sv(16,'wrong')">Wrong</button>
+<button class="bt bp" onclick="sv(16,'partial')">Partial</button>
+<div class="nr"><label>Correct Invoice No (if wrong):</label><input id="cr16" placeholder="blank if right">
+<label>Notes:</label><input id="nt16" placeholder="optional"></div></div></div></div></div><div class="card l-GREY" id="c17">
+<div class="hd"><span class="n">#18</span><span class="fn">SI2509113391.pdf</span>
+<span class="chip chip-GREY">No extraction — manual · 0</span>
+<span class="vb" id="b17">Pending</span></div>
+<div class="bd"><div class="ip"><div class="no-img">No preview: SI2509113391.pdf</div></div><div class="fp">
+<div class="big"><span class=none>no extraction</span></div>
+<div class="lab">Invoice No</div>
+<div class="engs"><div class="eng eng-silent"><span>PaddleOCR</span><span>— none</span></div><div class="eng eng-silent"><span>Tesseract</span><span>— none</span></div></div>
+
+<div class="rev"><span class="vl">Verdict:</span>
+<button class="bt bc" onclick="sv(17,'correct')">Correct</button>
+<button class="bt bw" onclick="sv(17,'wrong')">Wrong</button>
+<button class="bt bp" onclick="sv(17,'partial')">Partial</button>
+<div class="nr"><label>Correct Invoice No (if wrong):</label><input id="cr17" placeholder="blank if right">
+<label>Notes:</label><input id="nt17" placeholder="optional"></div></div></div></div></div><div class="card l-GREY" id="c18">
+<div class="hd"><span class="n">#19</span><span class="fn">SI2509113415.pdf</span>
+<span class="chip chip-GREY">No extraction — manual · 0</span>
+<span class="vb" id="b18">Pending</span></div>
+<div class="bd"><div class="ip"><div class="no-img">No preview: SI2509113415.pdf</div></div><div class="fp">
+<div class="big"><span class=none>no extraction</span></div>
+<div class="lab">Invoice No</div>
+<div class="engs"><div class="eng eng-silent"><span>PaddleOCR</span><span>— none</span></div><div class="eng eng-silent"><span>Tesseract</span><span>— none</span></div></div>
+
+<div class="rev"><span class="vl">Verdict:</span>
+<button class="bt bc" onclick="sv(18,'correct')">Correct</button>
+<button class="bt bw" onclick="sv(18,'wrong')">Wrong</button>
+<button class="bt bp" onclick="sv(18,'partial')">Partial</button>
+<div class="nr"><label>Correct Invoice No (if wrong):</label><input id="cr18" placeholder="blank if right">
+<label>Notes:</label><input id="nt18" placeholder="optional"></div></div></div></div></div><div class="card l-GREY" id="c19">
+<div class="hd"><span class="n">#20</span><span class="fn">SI2509113450.pdf</span>
+<span class="chip chip-GREY">No extraction — manual · 0</span>
+<span class="vb" id="b19">Pending</span></div>
+<div class="bd"><div class="ip"><div class="no-img">No preview: SI2509113450.pdf</div></div><div class="fp">
+<div class="big"><span class=none>no extraction</span></div>
+<div class="lab">Invoice No</div>
+<div class="engs"><div class="eng eng-silent"><span>PaddleOCR</span><span>— none</span></div><div class="eng eng-silent"><span>Tesseract</span><span>— none</span></div></div>
+
+<div class="rev"><span class="vl">Verdict:</span>
+<button class="bt bc" onclick="sv(19,'correct')">Correct</button>
+<button class="bt bw" onclick="sv(19,'wrong')">Wrong</button>
+<button class="bt bp" onclick="sv(19,'partial')">Partial</button>
+<div class="nr"><label>Correct Invoice No (if wrong):</label><input id="cr19" placeholder="blank if right">
+<label>Notes:</label><input id="nt19" placeholder="optional"></div></div></div></div></div><div class="card l-GREY" id="c20">
+<div class="hd"><span class="n">#21</span><span class="fn">SI2509113527.pdf</span>
+<span class="chip chip-GREY">No extraction — manual · 0</span>
+<span class="vb" id="b20">Pending</span></div>
+<div class="bd"><div class="ip"><div class="no-img">No preview: SI2509113527.pdf</div></div><div class="fp">
+<div class="big"><span class=none>no extraction</span></div>
+<div class="lab">Invoice No</div>
+<div class="engs"><div class="eng eng-silent"><span>PaddleOCR</span><span>— none</span></div><div class="eng eng-silent"><span>Tesseract</span><span>— none</span></div></div>
+
+<div class="rev"><span class="vl">Verdict:</span>
+<button class="bt bc" onclick="sv(20,'correct')">Correct</button>
+<button class="bt bw" onclick="sv(20,'wrong')">Wrong</button>
+<button class="bt bp" onclick="sv(20,'partial')">Partial</button>
+<div class="nr"><label>Correct Invoice No (if wrong):</label><input id="cr20" placeholder="blank if right">
+<label>Notes:</label><input id="nt20" placeholder="optional"></div></div></div></div></div><div class="card l-GREY" id="c21">
+<div class="hd"><span class="n">#22</span><span class="fn">SI2509113532.pdf</span>
+<span class="chip chip-GREY">No extraction — manual · 0</span>
+<span class="vb" id="b21">Pending</span></div>
+<div class="bd"><div class="ip"><div class="no-img">No preview: SI2509113532.pdf</div></div><div class="fp">
+<div class="big"><span class=none>no extraction</span></div>
+<div class="lab">Invoice No</div>
+<div class="engs"><div class="eng eng-silent"><span>PaddleOCR</span><span>— none</span></div><div class="eng eng-silent"><span>Tesseract</span><span>— none</span></div></div>
+
+<div class="rev"><span class="vl">Verdict:</span>
+<button class="bt bc" onclick="sv(21,'correct')">Correct</button>
+<button class="bt bw" onclick="sv(21,'wrong')">Wrong</button>
+<button class="bt bp" onclick="sv(21,'partial')">Partial</button>
+<div class="nr"><label>Correct Invoice No (if wrong):</label><input id="cr21" placeholder="blank if right">
+<label>Notes:</label><input id="nt21" placeholder="optional"></div></div></div></div></div><div class="card l-YELLOW" id="c22">
+<div class="hd"><span class="n">#23</span><span class="fn">SI2509113533.pdf</span>
+<span class="chip chip-YELLOW">Single source — verify · 85</span>
+<span class="vb" id="b22">Pending</span></div>
+<div class="bd"><div class="ip"><div class="no-img">No preview: SI2509113533.pdf</div></div><div class="fp">
+<div class="big">SI2509113533</div>
+<div class="lab">Invoice No</div>
+<div class="engs"><div class="eng eng-match"><span>PaddleOCR</span><span>SI2509113533 ✓</span></div><div class="eng eng-silent"><span>Tesseract</span><span>— none</span></div></div>
+
+<div class="rev"><span class="vl">Verdict:</span>
+<button class="bt bc" onclick="sv(22,'correct')">Correct</button>
+<button class="bt bw" onclick="sv(22,'wrong')">Wrong</button>
+<button class="bt bp" onclick="sv(22,'partial')">Partial</button>
+<div class="nr"><label>Correct Invoice No (if wrong):</label><input id="cr22" placeholder="blank if right">
+<label>Notes:</label><input id="nt22" placeholder="optional"></div></div></div></div></div><div class="card l-GREY" id="c23">
+<div class="hd"><span class="n">#24</span><span class="fn">SI2509113674.pdf</span>
+<span class="chip chip-GREY">No extraction — manual · 0</span>
+<span class="vb" id="b23">Pending</span></div>
+<div class="bd"><div class="ip"><div class="no-img">No preview: SI2509113674.pdf</div></div><div class="fp">
+<div class="big"><span class=none>no extraction</span></div>
+<div class="lab">Invoice No</div>
+<div class="engs"><div class="eng eng-silent"><span>PaddleOCR</span><span>— none</span></div><div class="eng eng-silent"><span>Tesseract</span><span>— none</span></div></div>
+
+<div class="rev"><span class="vl">Verdict:</span>
+<button class="bt bc" onclick="sv(23,'correct')">Correct</button>
+<button class="bt bw" onclick="sv(23,'wrong')">Wrong</button>
+<button class="bt bp" onclick="sv(23,'partial')">Partial</button>
+<div class="nr"><label>Correct Invoice No (if wrong):</label><input id="cr23" placeholder="blank if right">
+<label>Notes:</label><input id="nt23" placeholder="optional"></div></div></div></div></div><div class="card l-GREY" id="c24">
+<div class="hd"><span class="n">#25</span><span class="fn">SI2509113675.pdf</span>
+<span class="chip chip-GREY">No extraction — manual · 0</span>
+<span class="vb" id="b24">Pending</span></div>
+<div class="bd"><div class="ip"><div class="no-img">No preview: SI2509113675.pdf</div></div><div class="fp">
+<div class="big"><span class=none>no extraction</span></div>
+<div class="lab">Invoice No</div>
+<div class="engs"><div class="eng eng-silent"><span>PaddleOCR</span><span>— none</span></div><div class="eng eng-silent"><span>Tesseract</span><span>— none</span></div></div>
+
+<div class="rev"><span class="vl">Verdict:</span>
+<button class="bt bc" onclick="sv(24,'correct')">Correct</button>
+<button class="bt bw" onclick="sv(24,'wrong')">Wrong</button>
+<button class="bt bp" onclick="sv(24,'partial')">Partial</button>
+<div class="nr"><label>Correct Invoice No (if wrong):</label><input id="cr24" placeholder="blank if right">
+<label>Notes:</label><input id="nt24" placeholder="optional"></div></div></div></div></div><div class="card l-GREY" id="c25">
+<div class="hd"><span class="n">#26</span><span class="fn">SI2509113676.pdf</span>
+<span class="chip chip-GREY">No extraction — manual · 0</span>
+<span class="vb" id="b25">Pending</span></div>
+<div class="bd"><div class="ip"><div class="no-img">No preview: SI2509113676.pdf</div></div><div class="fp">
+<div class="big"><span class=none>no extraction</span></div>
+<div class="lab">Invoice No</div>
+<div class="engs"><div class="eng eng-silent"><span>PaddleOCR</span><span>— none</span></div><div class="eng eng-silent"><span>Tesseract</span><span>— none</span></div></div>
+
+<div class="rev"><span class="vl">Verdict:</span>
+<button class="bt bc" onclick="sv(25,'correct')">Correct</button>
+<button class="bt bw" onclick="sv(25,'wrong')">Wrong</button>
+<button class="bt bp" onclick="sv(25,'partial')">Partial</button>
+<div class="nr"><label>Correct Invoice No (if wrong):</label><input id="cr25" placeholder="blank if right">
+<label>Notes:</label><input id="nt25" placeholder="optional"></div></div></div></div></div><div class="card l-GREY" id="c26">
+<div class="hd"><span class="n">#27</span><span class="fn">SI2509113677.pdf</span>
+<span class="chip chip-GREY">No extraction — manual · 0</span>
+<span class="vb" id="b26">Pending</span></div>
+<div class="bd"><div class="ip"><div class="no-img">No preview: SI2509113677.pdf</div></div><div class="fp">
+<div class="big"><span class=none>no extraction</span></div>
+<div class="lab">Invoice No</div>
+<div class="engs"><div class="eng eng-silent"><span>PaddleOCR</span><span>— none</span></div><div class="eng eng-silent"><span>Tesseract</span><span>— none</span></div></div>
+
+<div class="rev"><span class="vl">Verdict:</span>
+<button class="bt bc" onclick="sv(26,'correct')">Correct</button>
+<button class="bt bw" onclick="sv(26,'wrong')">Wrong</button>
+<button class="bt bp" onclick="sv(26,'partial')">Partial</button>
+<div class="nr"><label>Correct Invoice No (if wrong):</label><input id="cr26" placeholder="blank if right">
+<label>Notes:</label><input id="nt26" placeholder="optional"></div></div></div></div></div><div class="card l-YELLOW" id="c27">
+<div class="hd"><span class="n">#28</span><span class="fn">SI2509113678.pdf</span>
+<span class="chip chip-YELLOW">Single source — verify · 85</span>
+<span class="vb" id="b27">Pending</span></div>
+<div class="bd"><div class="ip"><div class="no-img">No preview: SI2509113678.pdf</div></div><div class="fp">
+<div class="big">SI2509113678</div>
+<div class="lab">Invoice No</div>
+<div class="engs"><div class="eng eng-match"><span>PaddleOCR</span><span>SI2509113678 ✓</span></div><div class="eng eng-silent"><span>Tesseract</span><span>— none</span></div></div>
+
+<div class="rev"><span class="vl">Verdict:</span>
+<button class="bt bc" onclick="sv(27,'correct')">Correct</button>
+<button class="bt bw" onclick="sv(27,'wrong')">Wrong</button>
+<button class="bt bp" onclick="sv(27,'partial')">Partial</button>
+<div class="nr"><label>Correct Invoice No (if wrong):</label><input id="cr27" placeholder="blank if right">
+<label>Notes:</label><input id="nt27" placeholder="optional"></div></div></div></div></div><div class="card l-ORANGE" id="c28">
+<div class="hd"><span class="n">#29</span><span class="fn">SI2509113684.pdf</span>
+<span class="chip chip-ORANGE">Weak engine only — verify carefully · 50</span>
+<span class="vb" id="b28">Pending</span></div>
+<div class="bd"><div class="ip"><div class="no-img">No preview: SI2509113684.pdf</div></div><div class="fp">
+<div class="big">SI2509113684</div>
+<div class="lab">Invoice No</div>
+<div class="engs"><div class="eng eng-silent"><span>PaddleOCR</span><span>— none</span></div><div class="eng eng-match"><span>Tesseract</span><span>SI2509113684 ✓</span></div></div>
+
+<div class="rev"><span class="vl">Verdict:</span>
+<button class="bt bc" onclick="sv(28,'correct')">Correct</button>
+<button class="bt bw" onclick="sv(28,'wrong')">Wrong</button>
+<button class="bt bp" onclick="sv(28,'partial')">Partial</button>
+<div class="nr"><label>Correct Invoice No (if wrong):</label><input id="cr28" placeholder="blank if right">
+<label>Notes:</label><input id="nt28" placeholder="optional"></div></div></div></div></div><div class="card l-ERROR" id="c29">
+<div class="hd"><span class="n">#30</span><span class="fn">SI2509113745.pdf</span>
+<span class="chip chip-ERROR">Processing error · 0</span>
+<span class="vb" id="b29">Pending</span></div>
+<div class="bd"><div class="ip"><div class="no-img">No preview: SI2509113745.pdf</div></div><div class="fp">
+<div class="big"><span class=none>no extraction</span></div>
+<div class="lab">Invoice No</div>
+<div class="engs"><div class="eng eng-silent"><span>PaddleOCR</span><span>— none</span></div><div class="eng eng-silent"><span>Tesseract</span><span>— none</span></div></div>
+
+<div class="rev"><span class="vl">Verdict:</span>
+<button class="bt bc" onclick="sv(29,'correct')">Correct</button>
+<button class="bt bw" onclick="sv(29,'wrong')">Wrong</button>
+<button class="bt bp" onclick="sv(29,'partial')">Partial</button>
+<div class="nr"><label>Correct Invoice No (if wrong):</label><input id="cr29" placeholder="blank if right">
+<label>Notes:</label><input id="nt29" placeholder="optional"></div></div></div></div></div><div class="card l-ERROR" id="c30">
+<div class="hd"><span class="n">#31</span><span class="fn">SI2509113750.pdf</span>
+<span class="chip chip-ERROR">Processing error · 0</span>
+<span class="vb" id="b30">Pending</span></div>
+<div class="bd"><div class="ip"><div class="no-img">No preview: SI2509113750.pdf</div></div><div class="fp">
+<div class="big"><span class=none>no extraction</span></div>
+<div class="lab">Invoice No</div>
+<div class="engs"><div class="eng eng-silent"><span>PaddleOCR</span><span>— none</span></div><div class="eng eng-silent"><span>Tesseract</span><span>— none</span></div></div>
+
+<div class="rev"><span class="vl">Verdict:</span>
+<button class="bt bc" onclick="sv(30,'correct')">Correct</button>
+<button class="bt bw" onclick="sv(30,'wrong')">Wrong</button>
+<button class="bt bp" onclick="sv(30,'partial')">Partial</button>
+<div class="nr"><label>Correct Invoice No (if wrong):</label><input id="cr30" placeholder="blank if right">
+<label>Notes:</label><input id="nt30" placeholder="optional"></div></div></div></div></div><div class="card l-ERROR" id="c31">
+<div class="hd"><span class="n">#32</span><span class="fn">SI2509113752.pdf</span>
+<span class="chip chip-ERROR">Processing error · 0</span>
+<span class="vb" id="b31">Pending</span></div>
+<div class="bd"><div class="ip"><div class="no-img">No preview: SI2509113752.pdf</div></div><div class="fp">
+<div class="big"><span class=none>no extraction</span></div>
+<div class="lab">Invoice No</div>
+<div class="engs"><div class="eng eng-silent"><span>PaddleOCR</span><span>— none</span></div><div class="eng eng-silent"><span>Tesseract</span><span>— none</span></div></div>
+
+<div class="rev"><span class="vl">Verdict:</span>
+<button class="bt bc" onclick="sv(31,'correct')">Correct</button>
+<button class="bt bw" onclick="sv(31,'wrong')">Wrong</button>
+<button class="bt bp" onclick="sv(31,'partial')">Partial</button>
+<div class="nr"><label>Correct Invoice No (if wrong):</label><input id="cr31" placeholder="blank if right">
+<label>Notes:</label><input id="nt31" placeholder="optional"></div></div></div></div></div><div class="card l-ERROR" id="c32">
+<div class="hd"><span class="n">#33</span><span class="fn">SI2509113757.pdf</span>
+<span class="chip chip-ERROR">Processing error · 0</span>
+<span class="vb" id="b32">Pending</span></div>
+<div class="bd"><div class="ip"><div class="no-img">No preview: SI2509113757.pdf</div></div><div class="fp">
+<div class="big"><span class=none>no extraction</span></div>
+<div class="lab">Invoice No</div>
+<div class="engs"><div class="eng eng-silent"><span>PaddleOCR</span><span>— none</span></div><div class="eng eng-silent"><span>Tesseract</span><span>— none</span></div></div>
+
+<div class="rev"><span class="vl">Verdict:</span>
+<button class="bt bc" onclick="sv(32,'correct')">Correct</button>
+<button class="bt bw" onclick="sv(32,'wrong')">Wrong</button>
+<button class="bt bp" onclick="sv(32,'partial')">Partial</button>
+<div class="nr"><label>Correct Invoice No (if wrong):</label><input id="cr32" placeholder="blank if right">
+<label>Notes:</label><input id="nt32" placeholder="optional"></div></div></div></div></div><div class="card l-ERROR" id="c33">
+<div class="hd"><span class="n">#34</span><span class="fn">SI2509114027.pdf</span>
+<span class="chip chip-ERROR">Processing error · 0</span>
+<span class="vb" id="b33">Pending</span></div>
+<div class="bd"><div class="ip"><div class="no-img">No preview: SI2509114027.pdf</div></div><div class="fp">
+<div class="big"><span class=none>no extraction</span></div>
+<div class="lab">Invoice No</div>
+<div class="engs"><div class="eng eng-silent"><span>PaddleOCR</span><span>— none</span></div><div class="eng eng-silent"><span>Tesseract</span><span>— none</span></div></div>
+
+<div class="rev"><span class="vl">Verdict:</span>
+<button class="bt bc" onclick="sv(33,'correct')">Correct</button>
+<button class="bt bw" onclick="sv(33,'wrong')">Wrong</button>
+<button class="bt bp" onclick="sv(33,'partial')">Partial</button>
+<div class="nr"><label>Correct Invoice No (if wrong):</label><input id="cr33" placeholder="blank if right">
+<label>Notes:</label><input id="nt33" placeholder="optional"></div></div></div></div></div><div class="card l-ERROR" id="c34">
+<div class="hd"><span class="n">#35</span><span class="fn">SI2509114103.pdf</span>
+<span class="chip chip-ERROR">Processing error · 0</span>
+<span class="vb" id="b34">Pending</span></div>
+<div class="bd"><div class="ip"><div class="no-img">No preview: SI2509114103.pdf</div></div><div class="fp">
+<div class="big"><span class=none>no extraction</span></div>
+<div class="lab">Invoice No</div>
+<div class="engs"><div class="eng eng-silent"><span>PaddleOCR</span><span>— none</span></div><div class="eng eng-silent"><span>Tesseract</span><span>— none</span></div></div>
+
+<div class="rev"><span class="vl">Verdict:</span>
+<button class="bt bc" onclick="sv(34,'correct')">Correct</button>
+<button class="bt bw" onclick="sv(34,'wrong')">Wrong</button>
+<button class="bt bp" onclick="sv(34,'partial')">Partial</button>
+<div class="nr"><label>Correct Invoice No (if wrong):</label><input id="cr34" placeholder="blank if right">
+<label>Notes:</label><input id="nt34" placeholder="optional"></div></div></div></div></div><div class="card l-ERROR" id="c35">
+<div class="hd"><span class="n">#36</span><span class="fn">SI2509114105.pdf</span>
+<span class="chip chip-ERROR">Processing error · 0</span>
+<span class="vb" id="b35">Pending</span></div>
+<div class="bd"><div class="ip"><div class="no-img">No preview: SI2509114105.pdf</div></div><div class="fp">
+<div class="big"><span class=none>no extraction</span></div>
+<div class="lab">Invoice No</div>
+<div class="engs"><div class="eng eng-silent"><span>PaddleOCR</span><span>— none</span></div><div class="eng eng-silent"><span>Tesseract</span><span>— none</span></div></div>
+
+<div class="rev"><span class="vl">Verdict:</span>
+<button class="bt bc" onclick="sv(35,'correct')">Correct</button>
+<button class="bt bw" onclick="sv(35,'wrong')">Wrong</button>
+<button class="bt bp" onclick="sv(35,'partial')">Partial</button>
+<div class="nr"><label>Correct Invoice No (if wrong):</label><input id="cr35" placeholder="blank if right">
+<label>Notes:</label><input id="nt35" placeholder="optional"></div></div></div></div></div><div class="card l-ERROR" id="c36">
+<div class="hd"><span class="n">#37</span><span class="fn">SI2509114107.pdf</span>
+<span class="chip chip-ERROR">Processing error · 0</span>
+<span class="vb" id="b36">Pending</span></div>
+<div class="bd"><div class="ip"><div class="no-img">No preview: SI2509114107.pdf</div></div><div class="fp">
+<div class="big"><span class=none>no extraction</span></div>
+<div class="lab">Invoice No</div>
+<div class="engs"><div class="eng eng-silent"><span>PaddleOCR</span><span>— none</span></div><div class="eng eng-silent"><span>Tesseract</span><span>— none</span></div></div>
+
+<div class="rev"><span class="vl">Verdict:</span>
+<button class="bt bc" onclick="sv(36,'correct')">Correct</button>
+<button class="bt bw" onclick="sv(36,'wrong')">Wrong</button>
+<button class="bt bp" onclick="sv(36,'partial')">Partial</button>
+<div class="nr"><label>Correct Invoice No (if wrong):</label><input id="cr36" placeholder="blank if right">
+<label>Notes:</label><input id="nt36" placeholder="optional"></div></div></div></div></div><div class="card l-ERROR" id="c37">
+<div class="hd"><span class="n">#38</span><span class="fn">SI2509114190.pdf</span>
+<span class="chip chip-ERROR">Processing error · 0</span>
+<span class="vb" id="b37">Pending</span></div>
+<div class="bd"><div class="ip"><div class="no-img">No preview: SI2509114190.pdf</div></div><div class="fp">
+<div class="big"><span class=none>no extraction</span></div>
+<div class="lab">Invoice No</div>
+<div class="engs"><div class="eng eng-silent"><span>PaddleOCR</span><span>— none</span></div><div class="eng eng-silent"><span>Tesseract</span><span>— none</span></div></div>
+
+<div class="rev"><span class="vl">Verdict:</span>
+<button class="bt bc" onclick="sv(37,'correct')">Correct</button>
+<button class="bt bw" onclick="sv(37,'wrong')">Wrong</button>
+<button class="bt bp" onclick="sv(37,'partial')">Partial</button>
+<div class="nr"><label>Correct Invoice No (if wrong):</label><input id="cr37" placeholder="blank if right">
+<label>Notes:</label><input id="nt37" placeholder="optional"></div></div></div></div></div><div class="card l-ERROR" id="c38">
+<div class="hd"><span class="n">#39</span><span class="fn">SI2509114192.pdf</span>
+<span class="chip chip-ERROR">Processing error · 0</span>
+<span class="vb" id="b38">Pending</span></div>
+<div class="bd"><div class="ip"><div class="no-img">No preview: SI2509114192.pdf</div></div><div class="fp">
+<div class="big"><span class=none>no extraction</span></div>
+<div class="lab">Invoice No</div>
+<div class="engs"><div class="eng eng-silent"><span>PaddleOCR</span><span>— none</span></div><div class="eng eng-silent"><span>Tesseract</span><span>— none</span></div></div>
+
+<div class="rev"><span class="vl">Verdict:</span>
+<button class="bt bc" onclick="sv(38,'correct')">Correct</button>
+<button class="bt bw" onclick="sv(38,'wrong')">Wrong</button>
+<button class="bt bp" onclick="sv(38,'partial')">Partial</button>
+<div class="nr"><label>Correct Invoice No (if wrong):</label><input id="cr38" placeholder="blank if right">
+<label>Notes:</label><input id="nt38" placeholder="optional"></div></div></div></div></div><div class="card l-ERROR" id="c39">
+<div class="hd"><span class="n">#40</span><span class="fn">SI2509114305.pdf</span>
+<span class="chip chip-ERROR">Processing error · 0</span>
+<span class="vb" id="b39">Pending</span></div>
+<div class="bd"><div class="ip"><div class="no-img">No preview: SI2509114305.pdf</div></div><div class="fp">
+<div class="big"><span class=none>no extraction</span></div>
+<div class="lab">Invoice No</div>
+<div class="engs"><div class="eng eng-silent"><span>PaddleOCR</span><span>— none</span></div><div class="eng eng-silent"><span>Tesseract</span><span>— none</span></div></div>
+
+<div class="rev"><span class="vl">Verdict:</span>
+<button class="bt bc" onclick="sv(39,'correct')">Correct</button>
+<button class="bt bw" onclick="sv(39,'wrong')">Wrong</button>
+<button class="bt bp" onclick="sv(39,'partial')">Partial</button>
+<div class="nr"><label>Correct Invoice No (if wrong):</label><input id="cr39" placeholder="blank if right">
+<label>Notes:</label><input id="nt39" placeholder="optional"></div></div></div></div></div><div class="card l-ERROR" id="c40">
+<div class="hd"><span class="n">#41</span><span class="fn">SI2509114306.pdf</span>
+<span class="chip chip-ERROR">Processing error · 0</span>
+<span class="vb" id="b40">Pending</span></div>
+<div class="bd"><div class="ip"><div class="no-img">No preview: SI2509114306.pdf</div></div><div class="fp">
+<div class="big"><span class=none>no extraction</span></div>
+<div class="lab">Invoice No</div>
+<div class="engs"><div class="eng eng-silent"><span>PaddleOCR</span><span>— none</span></div><div class="eng eng-silent"><span>Tesseract</span><span>— none</span></div></div>
+
+<div class="rev"><span class="vl">Verdict:</span>
+<button class="bt bc" onclick="sv(40,'correct')">Correct</button>
+<button class="bt bw" onclick="sv(40,'wrong')">Wrong</button>
+<button class="bt bp" onclick="sv(40,'partial')">Partial</button>
+<div class="nr"><label>Correct Invoice No (if wrong):</label><input id="cr40" placeholder="blank if right">
+<label>Notes:</label><input id="nt40" placeholder="optional"></div></div></div></div></div><div class="card l-ERROR" id="c41">
+<div class="hd"><span class="n">#42</span><span class="fn">SI2509114659.pdf</span>
+<span class="chip chip-ERROR">Processing error · 0</span>
+<span class="vb" id="b41">Pending</span></div>
+<div class="bd"><div class="ip"><div class="no-img">No preview: SI2509114659.pdf</div></div><div class="fp">
+<div class="big"><span class=none>no extraction</span></div>
+<div class="lab">Invoice No</div>
+<div class="engs"><div class="eng eng-silent"><span>PaddleOCR</span><span>— none</span></div><div class="eng eng-silent"><span>Tesseract</span><span>— none</span></div></div>
+
+<div class="rev"><span class="vl">Verdict:</span>
+<button class="bt bc" onclick="sv(41,'correct')">Correct</button>
+<button class="bt bw" onclick="sv(41,'wrong')">Wrong</button>
+<button class="bt bp" onclick="sv(41,'partial')">Partial</button>
+<div class="nr"><label>Correct Invoice No (if wrong):</label><input id="cr41" placeholder="blank if right">
+<label>Notes:</label><input id="nt41" placeholder="optional"></div></div></div></div></div><div class="card l-ERROR" id="c42">
+<div class="hd"><span class="n">#43</span><span class="fn">SI2509114661.pdf</span>
+<span class="chip chip-ERROR">Processing error · 0</span>
+<span class="vb" id="b42">Pending</span></div>
+<div class="bd"><div class="ip"><div class="no-img">No preview: SI2509114661.pdf</div></div><div class="fp">
+<div class="big"><span class=none>no extraction</span></div>
+<div class="lab">Invoice No</div>
+<div class="engs"><div class="eng eng-silent"><span>PaddleOCR</span><span>— none</span></div><div class="eng eng-silent"><span>Tesseract</span><span>— none</span></div></div>
+
+<div class="rev"><span class="vl">Verdict:</span>
+<button class="bt bc" onclick="sv(42,'correct')">Correct</button>
+<button class="bt bw" onclick="sv(42,'wrong')">Wrong</button>
+<button class="bt bp" onclick="sv(42,'partial')">Partial</button>
+<div class="nr"><label>Correct Invoice No (if wrong):</label><input id="cr42" placeholder="blank if right">
+<label>Notes:</label><input id="nt42" placeholder="optional"></div></div></div></div></div><div class="card l-ERROR" id="c43">
+<div class="hd"><span class="n">#44</span><span class="fn">SI2509114663.pdf</span>
+<span class="chip chip-ERROR">Processing error · 0</span>
+<span class="vb" id="b43">Pending</span></div>
+<div class="bd"><div class="ip"><div class="no-img">No preview: SI2509114663.pdf</div></div><div class="fp">
+<div class="big"><span class=none>no extraction</span></div>
+<div class="lab">Invoice No</div>
+<div class="engs"><div class="eng eng-silent"><span>PaddleOCR</span><span>— none</span></div><div class="eng eng-silent"><span>Tesseract</span><span>— none</span></div></div>
+
+<div class="rev"><span class="vl">Verdict:</span>
+<button class="bt bc" onclick="sv(43,'correct')">Correct</button>
+<button class="bt bw" onclick="sv(43,'wrong')">Wrong</button>
+<button class="bt bp" onclick="sv(43,'partial')">Partial</button>
+<div class="nr"><label>Correct Invoice No (if wrong):</label><input id="cr43" placeholder="blank if right">
+<label>Notes:</label><input id="nt43" placeholder="optional"></div></div></div></div></div><div class="card l-ERROR" id="c44">
+<div class="hd"><span class="n">#45</span><span class="fn">SI2509115053.pdf</span>
+<span class="chip chip-ERROR">Processing error · 0</span>
+<span class="vb" id="b44">Pending</span></div>
+<div class="bd"><div class="ip"><div class="no-img">No preview: SI2509115053.pdf</div></div><div class="fp">
+<div class="big"><span class=none>no extraction</span></div>
+<div class="lab">Invoice No</div>
+<div class="engs"><div class="eng eng-silent"><span>PaddleOCR</span><span>— none</span></div><div class="eng eng-silent"><span>Tesseract</span><span>— none</span></div></div>
+
+<div class="rev"><span class="vl">Verdict:</span>
+<button class="bt bc" onclick="sv(44,'correct')">Correct</button>
+<button class="bt bw" onclick="sv(44,'wrong')">Wrong</button>
+<button class="bt bp" onclick="sv(44,'partial')">Partial</button>
+<div class="nr"><label>Correct Invoice No (if wrong):</label><input id="cr44" placeholder="blank if right">
+<label>Notes:</label><input id="nt44" placeholder="optional"></div></div></div></div></div></div>
+<script>
+const T=45,D=[{file:"SD25090665290.pdf",number:"SD2509065290",paddle:"SD2509065290",tess:"",qr:"",label:"YELLOW",conf:"85"},{file:"SD2509081980.pdf",number:"SD2509081980",paddle:"SD2509081980",tess:"SD2509081980",qr:"",label:"GREEN",conf:"100"},{file:"SD2509081981.pdf",number:"SD2509081981",paddle:"SD2509081981",tess:"",qr:"",label:"YELLOW",conf:"85"},{file:"SD2509081983.pdf",number:"SD2509081983",paddle:"SD2509081983",tess:"",qr:"",label:"YELLOW",conf:"85"},{file:"SD2509081984.pdf",number:"SD2509081984",paddle:"SD2509081984",tess:"",qr:"",label:"YELLOW",conf:"85"},{file:"SD2509082194.pdf",number:"",paddle:"",tess:"",qr:"",label:"GREY",conf:"0"},{file:"SD2509082195.pdf",number:"SD2509082195",paddle:"SD2509082195",tess:"SD2509082195",qr:"",label:"GREEN",conf:"100"},{file:"SD2509082196.pdf",number:"SD2509082196",paddle:"SD2509082196",tess:"SD2509082196",qr:"",label:"GREEN",conf:"100"},{file:"SD2509082615.pdf",number:"SD2509082615",paddle:"SD2509082615",tess:"SD2509082615",qr:"",label:"GREEN",conf:"100"},{file:"SD2509082616.pdf",number:"",paddle:"",tess:"",qr:"",label:"GREY",conf:"0"},{file:"SD2509082723.pdf",number:"SD2509082723",paddle:"SD2509082723",tess:"",qr:"",label:"YELLOW",conf:"85"},{file:"SD2509082724.pdf",number:"SD2509082724",paddle:"SD2509082724",tess:"",qr:"",label:"YELLOW",conf:"85"},{file:"SD2509083368.pdf",number:"SD2509083368",paddle:"SD2509083368",tess:"SD2509083368",qr:"",label:"GREEN",conf:"100"},{file:"SD2509083641.pdf",number:"SD2509083641",paddle:"SD2509083641",tess:"SD2509083641",qr:"",label:"GREEN",conf:"100"},{file:"SD2509083644.pdf",number:"SD2509083644",paddle:"SD2509083644",tess:"SD2509083644",qr:"",label:"GREEN",conf:"100"},{file:"SD2509083960.pdf",number:"SD2509083960",paddle:"SD2509083960",tess:"SD2509083960",qr:"",label:"GREEN",conf:"100"},{file:"SD2509083974.pdf",number:"SD2509083974",paddle:"SD2509083974",tess:"",qr:"",label:"YELLOW",conf:"85"},{file:"SI2509113391.pdf",number:"",paddle:"",tess:"",qr:"",label:"GREY",conf:"0"},{file:"SI2509113415.pdf",number:"",paddle:"",tess:"",qr:"",label:"GREY",conf:"0"},{file:"SI2509113450.pdf",number:"",paddle:"",tess:"",qr:"",label:"GREY",conf:"0"},{file:"SI2509113527.pdf",number:"",paddle:"",tess:"",qr:"",label:"GREY",conf:"0"},{file:"SI2509113532.pdf",number:"",paddle:"",tess:"",qr:"",label:"GREY",conf:"0"},{file:"SI2509113533.pdf",number:"SI2509113533",paddle:"SI2509113533",tess:"",qr:"",label:"YELLOW",conf:"85"},{file:"SI2509113674.pdf",number:"",paddle:"",tess:"",qr:"",label:"GREY",conf:"0"},{file:"SI2509113675.pdf",number:"",paddle:"",tess:"",qr:"",label:"GREY",conf:"0"},{file:"SI2509113676.pdf",number:"",paddle:"",tess:"",qr:"",label:"GREY",conf:"0"},{file:"SI2509113677.pdf",number:"",paddle:"",tess:"",qr:"",label:"GREY",conf:"0"},{file:"SI2509113678.pdf",number:"SI2509113678",paddle:"SI2509113678",tess:"",qr:"",label:"YELLOW",conf:"85"},{file:"SI2509113684.pdf",number:"SI2509113684",paddle:"",tess:"SI2509113684",qr:"",label:"ORANGE",conf:"50"},{file:"SI2509113745.pdf",number:"",paddle:"",tess:"",qr:"",label:"ERROR",conf:"0"},{file:"SI2509113750.pdf",number:"",paddle:"",tess:"",qr:"",label:"ERROR",conf:"0"},{file:"SI2509113752.pdf",number:"",paddle:"",tess:"",qr:"",label:"ERROR",conf:"0"},{file:"SI2509113757.pdf",number:"",paddle:"",tess:"",qr:"",label:"ERROR",conf:"0"},{file:"SI2509114027.pdf",number:"",paddle:"",tess:"",qr:"",label:"ERROR",conf:"0"},{file:"SI2509114103.pdf",number:"",paddle:"",tess:"",qr:"",label:"ERROR",conf:"0"},{file:"SI2509114105.pdf",number:"",paddle:"",tess:"",qr:"",label:"ERROR",conf:"0"},{file:"SI2509114107.pdf",number:"",paddle:"",tess:"",qr:"",label:"ERROR",conf:"0"},{file:"SI2509114190.pdf",number:"",paddle:"",tess:"",qr:"",label:"ERROR",conf:"0"},{file:"SI2509114192.pdf",number:"",paddle:"",tess:"",qr:"",label:"ERROR",conf:"0"},{file:"SI2509114305.pdf",number:"",paddle:"",tess:"",qr:"",label:"ERROR",conf:"0"},{file:"SI2509114306.pdf",number:"",paddle:"",tess:"",qr:"",label:"ERROR",conf:"0"},{file:"SI2509114659.pdf",number:"",paddle:"",tess:"",qr:"",label:"ERROR",conf:"0"},{file:"SI2509114661.pdf",number:"",paddle:"",tess:"",qr:"",label:"ERROR",conf:"0"},{file:"SI2509114663.pdf",number:"",paddle:"",tess:"",qr:"",label:"ERROR",conf:"0"},{file:"SI2509115053.pdf",number:"",paddle:"",tess:"",qr:"",label:"ERROR",conf:"0"}],V=new Array(T).fill('');
+function sv(i,v){V[i]=v;const b=document.getElementById('b'+i);b.textContent=v[0].toUpperCase()+v.slice(1);b.className='vb '+v;
+const c=document.getElementById('c'+i);c.querySelectorAll('.rev .bt').forEach(x=>x.classList.remove('on'));
+c.querySelector('.b'+v[0]).classList.add('on');document.getElementById('rv').textContent=V.filter(x=>x).length;}
+function z(e){e.classList.toggle('zoom');}
+document.addEventListener('keydown',e=>{if(e.key==='Escape')document.querySelectorAll('.zoom').forEach(x=>x.classList.remove('zoom'));});
+function ex(){let L=['file,number,paddle,tess,qr,label,confidence,verdict,correct,notes'];
+for(let i=0;i<T;i++){const d=D[i],cr=(document.getElementById('cr'+i).value||'').replace(/"/g,'""'),nt=(document.getElementById('nt'+i).value||'').replace(/"/g,'""');
+L.push(['"'+d.file+'"','"'+d.number+'"','"'+d.paddle+'"','"'+d.tess+'"','"'+d.qr+'"',d.label,d.conf,V[i]||'pending','"'+cr+'"','"'+nt+'"'].join(','));}
+const b=new Blob([L.join('\n')],{type:'text/csv'}),u=URL.createObjectURL(b),a=document.createElement('a');a.href=u;a.download='ground_truth_PI.csv';a.click();}
+</script></body></html>

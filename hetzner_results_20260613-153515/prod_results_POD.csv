@@ -1,0 +1,6 @@
+file,doc_type,number,source,status,in_db,elapsed_s,error
+POD (1).jpg,POD,DN/26-27/7916,image+zone,REVIEW,NO,15.2,
+POD (10).jpg,POD,,,ERROR,,8.9,paddle: [Errno 2] No such file or directory: '/root/.paddleocr/whl/det/en/en_PP-OCRv3_det_infer/en_PP-OCRv3_det_infer.tar'
+POD (11).jpg,POD,,,ERROR,,11.2,paddle: [Errno 2] No such file or directory: '/root/.paddleocr/whl/rec/en/en_PP-OCRv4_rec_infer/en_PP-OCRv4_rec_infer.tar'
+POD (12).jpg,POD,,,ERROR,,1.6,paddle: unexpected end of data
+POD (13).jpg,POD,,,ERROR,,21.9,exit -9: no output

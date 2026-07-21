@@ -1,0 +1,11 @@
+file,doc_type,number,source,status,in_db,elapsed_s,error
+PI (1).pdf,PI,SD2509081980,pdf_image,REVIEW,YES,23.3,
+PI (10).pdf,PI,SD2509082723,pdf_image,REVIEW,YES,27.2,
+PI (11).pdf,PI,SD2509082724,pdf_image,REVIEW,YES,23.1,
+PI (12).pdf,PI,SD2509083368,pdf_image,REVIEW,YES,31.1,
+PI (13).pdf,PI,SD2509083641,pdf_image,REVIEW,YES,25.3,
+PI (14).pdf,PI,SO2509083644,pdf_image,REVIEW,NO,22.8,
+PI (15).pdf,PI,SD2509083960,pdf_image,REVIEW,YES,29.5,
+PI (16).pdf,PI,SD2509083974,pdf_image,REVIEW,YES,27.6,
+PI (17).pdf,PI,SD2509065290,pdf_image,REVIEW,NO,22.3,
+PI (18).pdf,PI,SI2509113391,pdf_image,REVIEW,YES,72.7,

@@ -1,0 +1,44 @@
+file,predicted,combined_invoice,confidence,label,agreement,paddle_invoice,tess_invoice,elapsed_s,reason
+POD (1).jpg,True,DN/26-27/7916,100,GREEN,both_agree,DN/26-27/7916,DN/26-27/7916,16.5,both_agree
+POD (10).jpg,True,DN/26-27/7999,100,GREEN,both_agree,DN/26-27/7999,DN/26-27/7999,14.1,both_agree
+POD (11).jpg,False,,0,GREY,error,,,57.1,Worker exit 3221225477: no output
+POD (12).jpg,True,DN/26-27/8005,85,YELLOW,paddle_only,DN/26-27/8005,,15.0,paddle_only
+POD (13).jpg,False,,0,GREY,error,,,128.0,Worker exit 3221225477: no output
+POD (14).jpg,True,DN/26-27/8061,35,RED,disagree,DN/26-27/8061,DN/26-27/8064,25.6,disagree
+POD (15).jpg,True,DN/26-27/8090,100,GREEN,both_agree,DN/26-27/8090,DN/26-27/8090,11.1,both_agree
+POD (16).jpg,True,DN/26-27/8095,85,YELLOW,paddle_only,DN/26-27/8095,,11.4,paddle_only
+POD (17).jpg,True,DN/26-27/8182,35,RED,disagree,DN/26-27/8182,T1200,13.4,disagree
+POD (18).jpg,False,,0,GREY,error,,,65.2,Worker exit 3221225477: no output
+POD (19).jpg,True,DN/26-27/8214,85,YELLOW,paddle_only,DN/26-27/8214,,14.0,paddle_only
+POD (2).jpg,True,DN/26-27/7918,100,GREEN,both_agree,DN/26-27/7918,DN/26-27/7918,13.6,both_agree
+POD (20).jpg,True,DN/26-27/8247,85,YELLOW,paddle_only,DN/26-27/8247,,17.9,paddle_only
+POD (21).jpg,True,DN/26-27/4620,100,GREEN,both_agree,DN/26-27/4620,DN/26-27/4620,14.5,both_agree
+POD (22).jpg,True,DN/26-27/4625,100,GREEN,both_agree,DN/26-27/4625,DN/26-27/4625,14.4,both_agree
+POD (23).jpg,True,DN/26-27/5420,100,GREEN,both_agree,DN/26-27/5420,DN/26-27/5420,13.7,both_agree
+POD (24).jpg,True,DN/26-27/5424,100,GREEN,both_agree,DN/26-27/5424,DN/26-27/5424,16.2,both_agree
+POD (25).jpg,True,DN/26-27/5426,100,GREEN,both_agree,DN/26-27/5426,DN/26-27/5426,15.6,both_agree
+POD (26).jpg,True,DN/26-27/5476,100,GREEN,both_agree,DN/26-27/5476,DN/26-27/5476,16.3,both_agree
+POD (27).jpg,True,DN/26-27/5633,100,GREEN,both_agree,DN/26-27/5633,DN/26-27/5633,16.4,both_agree
+POD (28).jpg,True,DN/26-27/5634,100,GREEN,both_agree,DN/26-27/5634,DN/26-27/5634,15.8,both_agree
+POD (29).jpg,True,DN/26-27/5645,100,GREEN,both_agree,DN/26-27/5645,DN/26-27/5645,15.6,both_agree
+POD (3).jpg,True,DN/26-27/7921,100,GREEN,both_agree,DN/26-27/7921,DN/26-27/7921,15.4,both_agree
+POD (30).jpg,True,DN/26-27/5646,100,GREEN,both_agree,DN/26-27/5646,DN/26-27/5646,14.9,both_agree
+POD (31).jpg,True,DN/26-27/5647,100,GREEN,both_agree,DN/26-27/5647,DN/26-27/5647,15.0,both_agree
+POD (32).jpg,True,DN/26-27/5652,100,GREEN,both_agree,DN/26-27/5652,DN/26-27/5652,13.5,both_agree
+POD (33).jpg,True,DN/26-27/5844,85,YELLOW,paddle_only,DN/26-27/5844,,15.1,paddle_only
+POD (34).jpg,True,DN/26-27/5845,100,GREEN,both_agree,DN/26-27/5845,DN/26-27/5845,14.2,both_agree
+POD (35).jpg,True,DN/26-27/5846,100,GREEN,both_agree,DN/26-27/5846,DN/26-27/5846,15.0,both_agree
+POD (36).jpg,True,DN/26-27/5864,85,YELLOW,paddle_only,DN/26-27/5864,,24.3,paddle_only
+POD (37).jpg,True,DN/26-27/5875,100,GREEN,both_agree,DN/26-27/5875,DN/26-27/5875,17.5,both_agree
+POD (38).jpg,True,DN/26-27/5875,100,GREEN,both_agree,DN/26-27/5875,DN/26-27/5875,23.2,both_agree
+POD (39).jpg,True,DN/26-27/5882,85,YELLOW,paddle_only,DN/26-27/5882,,22.7,paddle_only
+POD (4).jpg,True,DN/26-27/7949,85,YELLOW,paddle_only,DN/26-27/7949,,12.9,paddle_only
+POD (40).jpg,True,DN/26-27/5887,100,GREEN,both_agree,DN/26-27/5887,DN/26-27/5887,16.5,both_agree
+POD (41).jpg,True,DN/26-27/5948,35,RED,disagree,DN/26-27/5948,DN/26227/59,24.3,disagree
+POD (42).jpg,True,DN/26-27/5949,100,GREEN,both_agree,DN/26-27/5949,DN/26-27/5949,13.8,both_agree
+POD (43).jpg,True,DN/26-27/5951,100,GREEN,both_agree,DN/26-27/5951,DN/26-27/5951,14.2,both_agree
+POD (5).jpg,True,DN/26-27/7960,85,YELLOW,paddle_only,DN/26-27/7960,,16.5,paddle_only
+POD (6).jpg,True,DN/26-27/7961,35,RED,disagree,DN/26-27/7961,DN/26-27/7964,12.8,disagree
+POD (7).jpg,True,DN/26-27/7965,100,GREEN,both_agree,DN/26-27/7965,DN/26-27/7965,12.7,both_agree
+POD (8).jpg,True,DN/26-27/7967,100,GREEN,both_agree,DN/26-27/7967,DN/26-27/7967,12.7,both_agree
+POD (9).jpg,True,DN/26-27/7969,35,RED,disagree,DN/26-27/7969,26-,12.9,disagree

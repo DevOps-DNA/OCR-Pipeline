@@ -1,0 +1,6 @@
+file,doc_type,number,source,status,in_db,elapsed_s,error
+POD (1).jpg,POD,,,ERROR,,13.4,exit -9: no output
+POD (10).jpg,POD,DN/26-27/7999,image,REVIEW,NO,10.1,
+POD (11).jpg,POD,DN/26-27/8001,image,REVIEW,NO,16.0,
+POD (12).jpg,POD,DN/26-27/8005,image,REVIEW,NO,17.5,
+POD (13).jpg,POD,DN/26-27/8021,image,REVIEW,NO,16.9,

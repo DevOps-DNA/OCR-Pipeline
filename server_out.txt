@@ -1,0 +1,39 @@
+----------------------------------------
+Exception occurred during processing of request from ('127.0.0.1', 53886)
+Traceback (most recent call last):
+  File "C:\Users\Asus\AppData\Local\Programs\Python\Python311\Lib\http\server.py", line 730, in send_head
+    f = open(path, 'rb')
+        ^^^^^^^^^^^^^^^^
+FileNotFoundError: [Errno 2] No such file or directory: 'E:\\DN Associates\\Mock Run for Benchmarking\\my-python-app\\favicon.ico'
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+  File "C:\Users\Asus\AppData\Local\Programs\Python\Python311\Lib\socketserver.py", line 691, in process_request_thread
+    self.finish_request(request, client_address)
+  File "C:\Users\Asus\AppData\Local\Programs\Python\Python311\Lib\socketserver.py", line 361, in finish_request
+    self.RequestHandlerClass(request, client_address, self)
+  File "E:\DN Associates\Mock Run for Benchmarking\my-python-app\prod\server.py", line 116, in __init__
+    super().__init__(*a, directory=str(APP_DIR), **k)
+  File "C:\Users\Asus\AppData\Local\Programs\Python\Python311\Lib\http\server.py", line 671, in __init__
+    super().__init__(*args, **kwargs)
+  File "C:\Users\Asus\AppData\Local\Programs\Python\Python311\Lib\socketserver.py", line 755, in __init__
+    self.handle()
+  File "C:\Users\Asus\AppData\Local\Programs\Python\Python311\Lib\http\server.py", line 436, in handle
+    self.handle_one_request()
+  File "C:\Users\Asus\AppData\Local\Programs\Python\Python311\Lib\http\server.py", line 424, in handle_one_request
+    method()
+  File "E:\DN Associates\Mock Run for Benchmarking\my-python-app\prod\server.py", line 157, in do_GET
+    return super().do_GET()
+           ^^^^^^^^^^^^^^^^
+  File "C:\Users\Asus\AppData\Local\Programs\Python\Python311\Lib\http\server.py", line 675, in do_GET
+    f = self.send_head()
+        ^^^^^^^^^^^^^^^^
+  File "C:\Users\Asus\AppData\Local\Programs\Python\Python311\Lib\http\server.py", line 732, in send_head
+    self.send_error(HTTPStatus.NOT_FOUND, "File not found")
+  File "C:\Users\Asus\AppData\Local\Programs\Python\Python311\Lib\http\server.py", line 491, in send_error
+    self.wfile.write(body)
+  File "C:\Users\Asus\AppData\Local\Programs\Python\Python311\Lib\socketserver.py", line 834, in write
+    self._sock.sendall(b)
+ConnectionAbortedError: [WinError 10053] An established connection was aborted by the software in your host machine
+----------------------------------------

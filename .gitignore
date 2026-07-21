@@ -2,10 +2,15 @@
 __pycache__/
 *.py[cod]
 .venv/
+.venv-x86/
 venv/
 env/
 .env
 .env.*
+
+# Node (react-prototype)
+node_modules/
+react-prototype/dist/
 
 # Local document data and generated outputs should not be committed.
 01_Input_Files/*
@@ -23,3 +28,4 @@ Final_Approved/*
 !06_OCR_Cache/.gitkeep
 !Auto_Labelled/.gitkeep
 !Final_Approved/.gitkeep
+GAPS.md

@@ -1,0 +1,250 @@
+Dataset Index,Filename,Textract Outcome,Textract Doc Type,PaddleOCR Outcome,PaddleOCR Doc Type,Match?,Both Predicted?
+1,7916 14.05.2026.jpg,Abstained,Possible POD / DN Invoice,Predicted,POD,No,No
+2,7918 14.05.2026.jpg,Abstained,Possible POD / DN Invoice,Abstained,Possible POD / DN Invoice,Yes,No
+3,7921 14.05.2026.jpg,Abstained,Possible POD / DN Invoice,Abstained,Purchase Invoice,No,No
+4,7949.jpg,Abstained,Possible POD / DN Invoice,Predicted,POD,No,No
+5,7960.jpg,Abstained,Possible POD / DN Invoice,Abstained,Possible POD / DN Invoice,Yes,No
+6,7961.jpg,Abstained,Possible POD / DN Invoice,Abstained,Possible POD / DN Invoice,Yes,No
+7,7965.jpg,Abstained,Possible POD / DN Invoice,Predicted,POD,No,No
+8,7967.jpg,Abstained,Possible POD / DN Invoice,Abstained,Possible POD / DN Invoice,Yes,No
+9,7969.jpg,Abstained,Possible POD / DN Invoice,Abstained,Possible POD / DN Invoice,Yes,No
+10,7999 15.05.2026.jpg,Abstained,Possible POD / DN Invoice,Abstained,Possible POD / DN Invoice,Yes,No
+11,8001 15.05.2026.jpg,Abstained,Possible POD / DN Invoice,Abstained,Possible POD / DN Invoice,Yes,No
+12,8005 15.05.2026.jpg,Abstained,Unknown,Abstained,Possible POD / DN Invoice,No,No
+13,8021 15.05.2026.jpg,Abstained,Unknown,Abstained,Possible POD / DN Invoice,No,No
+14,8061 15.05.2026(1).jpg,Abstained,Possible POD / DN Invoice,Abstained,Possible POD / DN Invoice,Yes,No
+15,8061 15.05.2026.jpg,Abstained,Purchase Invoice,Abstained,Possible POD / DN Invoice,No,No
+16,8090.jpg,Abstained,Unknown,Predicted,Purchase Order,No,No
+17,8095.jpg,Predicted,Purchase Order,Predicted,Purchase Order,Yes,Yes
+18,8182 16.05.2026.jpg,Abstained,Possible POD / DN Invoice,Abstained,Possible POD / DN Invoice,Yes,No
+19,8213 16.05.2026.jpg,Abstained,Possible POD / DN Invoice,Abstained,Possible POD / DN Invoice,Yes,No
+20,8214 16.05.2026.jpg,Abstained,Possible POD / DN Invoice,Abstained,Possible POD / DN Invoice,Yes,No
+21,8247 16.05.2026.jpg,Abstained,Possible POD / DN Invoice,Abstained,Possible POD / DN Invoice,Yes,No
+22,CH 112.jpg,Abstained,POD,Abstained,POD,Yes,No
+23,CHALLAN 101.jpg,Abstained,Purchase Invoice,Abstained,Unknown,No,No
+24,esai.jpg,Abstained,Unknown,Abstained,Unknown,Yes,No
+25,nestle.jpg,Abstained,Unknown,Abstained,Unknown,Yes,No
+26,novartis.jpg,Predicted,Purchase Order,Predicted,Purchase Order,Yes,Yes
+27,T4620.jpg,Abstained,Possible POD / DN Invoice,Abstained,Possible POD / DN Invoice,Yes,No
+28,T4625.jpg,Abstained,Possible POD / DN Invoice,Abstained,Possible POD / DN Invoice,Yes,No
+29,T5420.jpg,Abstained,Possible POD / DN Invoice,Abstained,Possible POD / DN Invoice,Yes,No
+30,T5424.jpg,Abstained,Possible POD / DN Invoice,Abstained,Possible POD / DN Invoice,Yes,No
+31,T5426.jpg,Abstained,Possible POD / DN Invoice,Abstained,Possible POD / DN Invoice,Yes,No
+32,T5476.jpg,Abstained,Possible POD / DN Invoice,Abstained,Possible POD / DN Invoice,Yes,No
+33,T555434.jpg,Abstained,Possible POD / DN Invoice,Abstained,Possible POD / DN Invoice,Yes,No
+34,T5633.jpg,Abstained,Possible POD / DN Invoice,Abstained,Possible POD / DN Invoice,Yes,No
+35,T5634.jpg,Abstained,Possible POD / DN Invoice,Abstained,Unknown,No,No
+36,T5645.jpg,Abstained,Possible POD / DN Invoice,Abstained,Unknown,No,No
+37,T5646.jpg,Abstained,Possible POD / DN Invoice,Abstained,Unknown,No,No
+38,T5647.jpg,Abstained,Possible POD / DN Invoice,Abstained,Unknown,No,No
+39,T5652.jpg,Abstained,Possible POD / DN Invoice,Abstained,Unknown,No,No
+40,T5844.jpg,Abstained,Possible POD / DN Invoice,Abstained,Unknown,No,No
+41,T5845.jpg,Abstained,Possible POD / DN Invoice,Abstained,Unknown,No,No
+42,T5846.jpg,Abstained,Possible POD / DN Invoice,Abstained,Unknown,No,No
+43,T5864 (2).jpg,Abstained,Possible POD / DN Invoice,Abstained,Unknown,No,No
+44,T5864.jpg,Abstained,Possible POD / DN Invoice,Abstained,Unknown,No,No
+45,T5875 (2).jpg,Abstained,Possible POD / DN Invoice,Abstained,Unknown,No,No
+46,T5875.jpg,Abstained,Possible POD / DN Invoice,Abstained,Unknown,No,No
+47,T5882.jpg,Abstained,Possible POD / DN Invoice,Abstained,Unknown,No,No
+48,T5887.jpg,Abstained,Possible POD / DN Invoice,Abstained,Unknown,No,No
+49,T5948.jpg,Abstained,Possible POD / DN Invoice,Abstained,Unknown,No,No
+50,T5949.jpg,Abstained,Possible POD / DN Invoice,Abstained,Unknown,No,No
+51,T5951.jpg,Abstained,Possible POD / DN Invoice,Abstained,Possible POD / DN Invoice,Yes,No
+52,T59859.jpg,Abstained,Possible POD / DN Invoice,Abstained,Possible POD / DN Invoice,Yes,No
+53,T59881.jpg,Abstained,Possible POD / DN Invoice,Abstained,Possible POD / DN Invoice,Yes,No
+54,T59885.jpg,Abstained,Possible POD / DN Invoice,Abstained,Possible POD / DN Invoice,Yes,No
+55,T59889.jpg,Abstained,Possible POD / DN Invoice,Abstained,Possible POD / DN Invoice,Yes,No
+56,T5992.jpg,Abstained,Possible POD / DN Invoice,Abstained,Possible POD / DN Invoice,Yes,No
+57,T59920.jpg,Abstained,Possible POD / DN Invoice,Abstained,Possible POD / DN Invoice,Yes,No
+58,T59921.jpg,Predicted,Purchase Invoice,Abstained,Unknown,No,No
+59,T59922.jpg,Abstained,Possible POD / DN Invoice,Abstained,Unknown,No,No
+60,T59924.jpg,Abstained,Possible POD / DN Invoice,Abstained,Unknown,No,No
+61,T59965.jpg,Abstained,Possible POD / DN Invoice,Abstained,Unknown,No,No
+62,T59985.jpg,Abstained,Possible POD / DN Invoice,Abstained,Unknown,No,No
+63,T60004.jpg,Abstained,Possible POD / DN Invoice,Abstained,Unknown,No,No
+64,T60005.jpg,Abstained,Possible POD / DN Invoice,Abstained,Unknown,No,No
+65,T60006.jpg,Abstained,Possible POD / DN Invoice,Abstained,Unknown,No,No
+66,T60007.jpg,Abstained,Possible POD / DN Invoice,Abstained,Unknown,No,No
+67,T60008.jpg,Abstained,Possible POD / DN Invoice,Abstained,Unknown,No,No
+68,T60010.jpg,Abstained,Possible POD / DN Invoice,Abstained,Unknown,No,No
+69,T60016.jpg,Abstained,Possible POD / DN Invoice,Abstained,Possible POD / DN Invoice,Yes,No
+70,T60023.jpg,Predicted,Purchase Invoice,Abstained,Unknown,No,No
+71,T60048.jpg,Abstained,Possible POD / DN Invoice,Abstained,Possible POD / DN Invoice,Yes,No
+72,T60049.jpg,Abstained,Possible POD / DN Invoice,Abstained,Possible POD / DN Invoice,Yes,No
+73,T60050.jpg,Abstained,Possible POD / DN Invoice,Abstained,Possible POD / DN Invoice,Yes,No
+74,T60060.jpg,Abstained,Possible POD / DN Invoice,Abstained,Possible POD / DN Invoice,Yes,No
+75,T60062.jpg,Abstained,Possible POD / DN Invoice,Abstained,Possible POD / DN Invoice,Yes,No
+76,T60073.jpg,Abstained,Possible POD / DN Invoice,Abstained,Unknown,No,No
+77,T60092.jpg,Abstained,Possible POD / DN Invoice,Abstained,Unknown,No,No
+78,T60119.jpg,Abstained,Possible POD / DN Invoice,Abstained,Unknown,No,No
+79,T60195.jpg,Abstained,Possible POD / DN Invoice,Abstained,Unknown,No,No
+80,T60198.jpg,Abstained,Possible POD / DN Invoice,Abstained,Unknown,No,No
+81,T60223.jpg,Abstained,Possible POD / DN Invoice,Abstained,Possible POD / DN Invoice,Yes,No
+82,T60236.jpg,Abstained,Possible POD / DN Invoice,Abstained,Possible POD / DN Invoice,Yes,No
+83,T60246.jpg,Abstained,Possible POD / DN Invoice,Abstained,Possible POD / DN Invoice,Yes,No
+84,T60325.jpg,Predicted,POD,Abstained,Unknown,No,No
+85,T60414.jpg,Abstained,Possible POD / DN Invoice,Abstained,Unknown,No,No
+86,T60415.jpg,Abstained,Possible POD / DN Invoice,Abstained,Possible POD / DN Invoice,Yes,No
+87,T60417.jpg,Abstained,Possible POD / DN Invoice,Abstained,Possible POD / DN Invoice,Yes,No
+88,T60449.jpg,Abstained,Possible POD / DN Invoice,Abstained,Possible POD / DN Invoice,Yes,No
+89,T60450.jpg,Abstained,Possible POD / DN Invoice,Abstained,Possible POD / DN Invoice,Yes,No
+90,T60462.jpg,Abstained,Possible POD / DN Invoice,Abstained,Unknown,No,No
+91,T60497.jpg,Abstained,Possible POD / DN Invoice,Abstained,Possible POD / DN Invoice,Yes,No
+92,T60506.jpg,Abstained,Possible POD / DN Invoice,Abstained,Possible POD / DN Invoice,Yes,No
+93,T60507.jpg,Abstained,Possible POD / DN Invoice,Abstained,Possible POD / DN Invoice,Yes,No
+94,T60510.jpg,Abstained,Possible POD / DN Invoice,Abstained,Unknown,No,No
+95,T60511.jpg,Predicted,POD,Abstained,Unknown,No,No
+96,T60569.jpg,Abstained,Possible POD / DN Invoice,Abstained,Possible POD / DN Invoice,Yes,No
+97,T60571.jpg,Abstained,Possible POD / DN Invoice,Abstained,Possible POD / DN Invoice,Yes,No
+98,T60583.jpg,Abstained,Possible POD / DN Invoice,Abstained,Possible POD / DN Invoice,Yes,No
+99,T60585.jpg,Abstained,Possible POD / DN Invoice,Abstained,Possible POD / DN Invoice,Yes,No
+100,T60586.jpg,Abstained,Possible POD / DN Invoice,Abstained,Unknown,No,No
+101,T60593.jpg,Abstained,Possible POD / DN Invoice,Abstained,Possible POD / DN Invoice,Yes,No
+102,T60597.jpg,Abstained,Possible POD / DN Invoice,Abstained,Possible POD / DN Invoice,Yes,No
+103,T60598.jpg,Abstained,Possible POD / DN Invoice,Abstained,Possible POD / DN Invoice,Yes,No
+104,T60603.jpg,Abstained,Possible POD / DN Invoice,Abstained,Possible POD / DN Invoice,Yes,No
+105,T60608.jpg,Abstained,Possible POD / DN Invoice,Abstained,Possible POD / DN Invoice,Yes,No
+106,T60610.jpg,Abstained,Possible POD / DN Invoice,Abstained,Possible POD / DN Invoice,Yes,No
+107,T60670.jpg,Abstained,Possible POD / DN Invoice,Abstained,Possible POD / DN Invoice,Yes,No
+108,T60688.jpg,Abstained,Possible POD / DN Invoice,Abstained,Possible POD / DN Invoice,Yes,No
+109,T60710.jpg,Abstained,Possible POD / DN Invoice,Abstained,Possible POD / DN Invoice,Yes,No
+110,T60725.jpg,Abstained,Possible POD / DN Invoice,Abstained,Unknown,No,No
+111,T6073.jpg,Abstained,Possible POD / DN Invoice,Abstained,Possible POD / DN Invoice,Yes,No
+112,T6074.jpg,Abstained,Purchase Invoice,Abstained,Possible POD / DN Invoice,No,No
+113,T60749.jpg,Abstained,Possible POD / DN Invoice,Abstained,Possible POD / DN Invoice,Yes,No
+114,T60765.jpg,Abstained,Possible POD / DN Invoice,Abstained,Possible POD / DN Invoice,Yes,No
+115,T60766.jpg,Abstained,Possible POD / DN Invoice,Abstained,Possible POD / DN Invoice,Yes,No
+116,T60768.jpg,Abstained,Possible POD / DN Invoice,Abstained,Possible POD / DN Invoice,Yes,No
+117,T6077.jpg,Abstained,Possible POD / DN Invoice,Predicted,POD,No,No
+118,T60771.jpg,Abstained,Possible POD / DN Invoice,Abstained,Possible POD / DN Invoice,Yes,No
+119,T60773.jpg,Abstained,Possible POD / DN Invoice,Abstained,Possible POD / DN Invoice,Yes,No
+120,T60774.jpg,Abstained,Possible POD / DN Invoice,Abstained,Possible POD / DN Invoice,Yes,No
+121,T60776.jpg,Abstained,Possible POD / DN Invoice,Abstained,Possible POD / DN Invoice,Yes,No
+122,T60779.jpg,Abstained,Possible POD / DN Invoice,Abstained,Possible POD / DN Invoice,Yes,No
+123,T6078.jpg,Abstained,Possible POD / DN Invoice,Predicted,POD,No,No
+124,T60782.jpg,Abstained,Possible POD / DN Invoice,Abstained,Possible POD / DN Invoice,Yes,No
+125,T60783.jpg,Abstained,Possible POD / DN Invoice,Abstained,Possible POD / DN Invoice,Yes,No
+126,T6079.jpg,Abstained,Possible POD / DN Invoice,Predicted,POD,No,No
+127,T6081.jpg,Predicted,POD,Predicted,POD,Yes,Yes
+128,T60851.jpg,Abstained,Possible POD / DN Invoice,Abstained,Possible POD / DN Invoice,Yes,No
+129,T60855.jpg,Abstained,Possible POD / DN Invoice,Abstained,Possible POD / DN Invoice,Yes,No
+130,T60860.jpg,Abstained,Possible POD / DN Invoice,Abstained,Possible POD / DN Invoice,Yes,No
+131,T60861.jpg,Abstained,Possible POD / DN Invoice,Abstained,Possible POD / DN Invoice,Yes,No
+132,T60862.jpg,Abstained,Possible POD / DN Invoice,Abstained,Possible POD / DN Invoice,Yes,No
+133,T60865.jpg,Abstained,Possible POD / DN Invoice,Abstained,Possible POD / DN Invoice,Yes,No
+134,T60869.jpg,Abstained,Possible POD / DN Invoice,Abstained,Possible POD / DN Invoice,Yes,No
+135,T60875.jpg,Abstained,Possible POD / DN Invoice,Abstained,Possible POD / DN Invoice,Yes,No
+136,T60892.jpg,Abstained,Possible POD / DN Invoice,Abstained,Possible POD / DN Invoice,Yes,No
+137,T60893.jpg,Abstained,Possible POD / DN Invoice,Abstained,Possible POD / DN Invoice,Yes,No
+138,T60905.jpg,Abstained,Possible POD / DN Invoice,Abstained,Possible POD / DN Invoice,Yes,No
+139,T60909.jpg,Abstained,Possible POD / DN Invoice,Abstained,Possible POD / DN Invoice,Yes,No
+140,T60910.jpg,Abstained,Possible POD / DN Invoice,Abstained,Possible POD / DN Invoice,Yes,No
+141,T60922.jpg,Abstained,Possible POD / DN Invoice,Abstained,Possible POD / DN Invoice,Yes,No
+142,T60924.jpg,Abstained,Possible POD / DN Invoice,Abstained,Possible POD / DN Invoice,Yes,No
+143,T60926.jpg,Abstained,Possible POD / DN Invoice,Abstained,Possible POD / DN Invoice,Yes,No
+144,T61014.jpg,Abstained,Possible POD / DN Invoice,Abstained,Possible POD / DN Invoice,Yes,No
+145,T61015.jpg,Abstained,Possible POD / DN Invoice,Abstained,Possible POD / DN Invoice,Yes,No
+146,T61016.jpg,Abstained,Possible POD / DN Invoice,Abstained,Possible POD / DN Invoice,Yes,No
+147,T61050.jpg,Abstained,Possible POD / DN Invoice,Abstained,Possible POD / DN Invoice,Yes,No
+148,T61051.jpg,Abstained,Possible POD / DN Invoice,Abstained,Possible POD / DN Invoice,Yes,No
+149,T61059.jpg,Abstained,Possible POD / DN Invoice,Abstained,Unknown,No,No
+150,T61084.jpg,Abstained,Possible POD / DN Invoice,Abstained,Unknown,No,No
+151,T61086.jpg,Abstained,Possible POD / DN Invoice,Abstained,Possible POD / DN Invoice,Yes,No
+152,T61157.jpg,Abstained,Possible POD / DN Invoice,Abstained,Possible POD / DN Invoice,Yes,No
+153,T61188.jpg,Abstained,Possible POD / DN Invoice,Abstained,Possible POD / DN Invoice,Yes,No
+154,T61190.jpg,Abstained,Possible POD / DN Invoice,Abstained,Possible POD / DN Invoice,Yes,No
+155,T61209.jpg,Abstained,Possible POD / DN Invoice,Abstained,Possible POD / DN Invoice,Yes,No
+156,T61212.jpg,Abstained,Possible POD / DN Invoice,Abstained,Possible POD / DN Invoice,Yes,No
+157,T61216.jpg,Abstained,Possible POD / DN Invoice,Abstained,Possible POD / DN Invoice,Yes,No
+158,T61218.jpg,Abstained,Possible POD / DN Invoice,Abstained,Possible POD / DN Invoice,Yes,No
+159,T61250.jpg,Predicted,Purchase Invoice,Predicted,Purchase Invoice,Yes,Yes
+160,T61253.jpg,Abstained,Possible POD / DN Invoice,Abstained,Possible POD / DN Invoice,Yes,No
+161,T61254.jpg,Abstained,Possible POD / DN Invoice,Abstained,Possible POD / DN Invoice,Yes,No
+162,T61258.jpg,Abstained,Possible POD / DN Invoice,Abstained,Possible POD / DN Invoice,Yes,No
+163,T61330.jpg,Abstained,Possible POD / DN Invoice,Abstained,Possible POD / DN Invoice,Yes,No
+164,T61340.jpg,Abstained,Possible POD / DN Invoice,Predicted,Purchase Invoice,No,No
+165,T61361.jpg,Abstained,Possible POD / DN Invoice,Abstained,Possible POD / DN Invoice,Yes,No
+166,T61384.jpg,Abstained,Possible POD / DN Invoice,Abstained,Possible POD / DN Invoice,Yes,No
+167,T61387.jpg,Abstained,Possible POD / DN Invoice,Predicted,Purchase Invoice,No,No
+168,T61393.jpg,Abstained,Possible POD / DN Invoice,Abstained,Possible POD / DN Invoice,Yes,No
+169,T61412.jpg,Abstained,Possible POD / DN Invoice,Abstained,Possible POD / DN Invoice,Yes,No
+170,T61415.jpg,Abstained,Possible POD / DN Invoice,Abstained,Possible POD / DN Invoice,Yes,No
+171,T61417.jpg,Abstained,Possible POD / DN Invoice,Abstained,Possible POD / DN Invoice,Yes,No
+172,T61418.jpg,Abstained,Possible POD / DN Invoice,Abstained,Possible POD / DN Invoice,Yes,No
+173,T61420.jpg,Predicted,POD,Abstained,Possible POD / DN Invoice,No,No
+174,T61421.jpg,Abstained,Possible POD / DN Invoice,Abstained,Possible POD / DN Invoice,Yes,No
+175,T61425.jpg,Abstained,Possible POD / DN Invoice,Abstained,Possible POD / DN Invoice,Yes,No
+176,T61433.jpg,Abstained,Possible POD / DN Invoice,Abstained,Possible POD / DN Invoice,Yes,No
+177,T61441.jpg,Abstained,Possible POD / DN Invoice,Abstained,Possible POD / DN Invoice,Yes,No
+178,T61453.jpg,Abstained,Possible POD / DN Invoice,Abstained,Possible POD / DN Invoice,Yes,No
+179,T61466.jpg,Abstained,Possible POD / DN Invoice,Abstained,Possible POD / DN Invoice,Yes,No
+180,T61471.jpg,Abstained,Possible POD / DN Invoice,Abstained,Possible POD / DN Invoice,Yes,No
+181,T61480.jpg,Abstained,Possible POD / DN Invoice,Abstained,Possible POD / DN Invoice,Yes,No
+182,T61523.jpg,Abstained,Possible POD / DN Invoice,Abstained,Possible POD / DN Invoice,Yes,No
+183,T61539.jpg,Predicted,Purchase Invoice,Predicted,Purchase Invoice,Yes,Yes
+184,T61540.jpg,Abstained,Possible POD / DN Invoice,Abstained,Possible POD / DN Invoice,Yes,No
+185,T61557.jpg,Predicted,Purchase Invoice,Abstained,Possible POD / DN Invoice,No,No
+186,T61628.jpg,Abstained,Possible POD / DN Invoice,Abstained,Possible POD / DN Invoice,Yes,No
+187,T61639.jpg,Abstained,Possible POD / DN Invoice,Abstained,Possible POD / DN Invoice,Yes,No
+188,T61641.jpg,Abstained,Possible POD / DN Invoice,Abstained,Possible POD / DN Invoice,Yes,No
+189,T61659.jpg,Abstained,Possible POD / DN Invoice,Abstained,Possible POD / DN Invoice,Yes,No
+190,T61684.jpg,Abstained,Possible POD / DN Invoice,Predicted,Purchase Invoice,No,No
+191,T61714.jpg,Predicted,Purchase Invoice,Predicted,Purchase Invoice,Yes,Yes
+192,T61718.jpg,Predicted,Purchase Invoice,Predicted,Purchase Invoice,Yes,Yes
+193,T61719.jpg,Predicted,Purchase Invoice,Predicted,Purchase Invoice,Yes,Yes
+194,T61723.jpg,Abstained,Possible POD / DN Invoice,Abstained,Possible POD / DN Invoice,Yes,No
+195,T61787.jpg,Abstained,Possible POD / DN Invoice,Abstained,Possible POD / DN Invoice,Yes,No
+196,T61797.jpg,Abstained,Possible POD / DN Invoice,Abstained,Possible POD / DN Invoice,Yes,No
+197,T61798.jpg,Abstained,Possible POD / DN Invoice,Abstained,Possible POD / DN Invoice,Yes,No
+198,T61804.jpg,Abstained,Possible POD / DN Invoice,Abstained,Possible POD / DN Invoice,Yes,No
+199,T61805.jpg,Predicted,POD,Abstained,Possible POD / DN Invoice,No,No
+200,T61808.jpg,Abstained,Possible POD / DN Invoice,Abstained,Possible POD / DN Invoice,Yes,No
+201,T61813.jpg,Abstained,Possible POD / DN Invoice,Abstained,Possible POD / DN Invoice,Yes,No
+202,T61817.jpg,Abstained,Possible POD / DN Invoice,Abstained,Possible POD / DN Invoice,Yes,No
+203,T61823.jpg,Abstained,Possible POD / DN Invoice,Abstained,Possible POD / DN Invoice,Yes,No
+204,T61824.jpg,Abstained,Possible POD / DN Invoice,Abstained,Possible POD / DN Invoice,Yes,No
+205,T61845.jpg,Abstained,Possible POD / DN Invoice,Abstained,Possible POD / DN Invoice,Yes,No
+206,T61853.jpg,Predicted,POD,Predicted,POD,Yes,Yes
+207,T61972.jpg,Abstained,Possible POD / DN Invoice,Abstained,Possible POD / DN Invoice,Yes,No
+208,T6460.jpg,Abstained,Possible POD / DN Invoice,Predicted,POD,No,No
+209,T6489.jpg,Abstained,Possible POD / DN Invoice,Abstained,Possible POD / DN Invoice,Yes,No
+210,T6566.jpg,Abstained,Possible POD / DN Invoice,Abstained,Possible POD / DN Invoice,Yes,No
+211,T6574.jpg,Abstained,Possible POD / DN Invoice,Abstained,Possible POD / DN Invoice,Yes,No
+212,T6582.jpg,Abstained,Purchase Invoice,Abstained,Possible POD / DN Invoice,No,No
+213,T6597.jpg,Abstained,Possible POD / DN Invoice,Abstained,Possible POD / DN Invoice,Yes,No
+214,T6598.jpg,Abstained,Possible POD / DN Invoice,Abstained,Possible POD / DN Invoice,Yes,No
+215,T6599.jpg,Abstained,Possible POD / DN Invoice,Abstained,Possible POD / DN Invoice,Yes,No
+216,T6607.jpg,Abstained,Possible POD / DN Invoice,Abstained,Possible POD / DN Invoice,Yes,No
+217,T6642 (2).jpg,Abstained,Possible POD / DN Invoice,Abstained,Possible POD / DN Invoice,Yes,No
+218,T6642.jpg,Abstained,Possible POD / DN Invoice,Abstained,Possible POD / DN Invoice,Yes,No
+219,T6663 (2).jpg,Abstained,Possible POD / DN Invoice,Abstained,Possible POD / DN Invoice,Yes,No
+220,T6663.jpg,Abstained,Possible POD / DN Invoice,Abstained,Possible POD / DN Invoice,Yes,No
+221,T6671 (2).jpg,Abstained,Possible POD / DN Invoice,Abstained,Possible POD / DN Invoice,Yes,No
+222,T6671.jpg,Abstained,Purchase Invoice,Abstained,Possible POD / DN Invoice,No,No
+223,T6700.jpg,Abstained,POD,Predicted,POD,No,No
+224,T6702.jpg,Abstained,Possible POD / DN Invoice,Predicted,POD,No,No
+225,T6704.jpg,Predicted,POD,Predicted,POD,Yes,Yes
+226,T6706.jpg,Abstained,Possible POD / DN Invoice,Predicted,POD,No,No
+227,T6802.jpg,Abstained,Possible POD / DN Invoice,Predicted,POD,No,No
+228,T6826.jpg,Abstained,Possible POD / DN Invoice,Abstained,Possible POD / DN Invoice,Yes,No
+229,T6829.jpg,Abstained,Possible POD / DN Invoice,Abstained,Possible POD / DN Invoice,Yes,No
+230,T6830.jpg,Abstained,Possible POD / DN Invoice,Abstained,Unknown,No,No
+231,T6849 (2).jpg,Abstained,Possible POD / DN Invoice,Abstained,Possible POD / DN Invoice,Yes,No
+232,T6849.jpg,Abstained,Possible POD / DN Invoice,Abstained,Possible POD / DN Invoice,Yes,No
+233,T6852.jpg,Abstained,Possible POD / DN Invoice,Abstained,Possible POD / DN Invoice,Yes,No
+234,T6886.jpg,Abstained,Possible POD / DN Invoice,Abstained,Possible POD / DN Invoice,Yes,No
+235,T6896 (2).jpg,Abstained,Possible POD / DN Invoice,Abstained,Possible POD / DN Invoice,Yes,No
+236,T6896.jpg,Abstained,Possible POD / DN Invoice,Abstained,Possible POD / DN Invoice,Yes,No
+237,T6909.jpg,Abstained,Possible POD / DN Invoice,Abstained,Possible POD / DN Invoice,Yes,No
+238,T6919.jpg,Abstained,Possible POD / DN Invoice,Abstained,Possible POD / DN Invoice,Yes,No
+239,T6920.jpg,Abstained,Possible POD / DN Invoice,Abstained,Possible POD / DN Invoice,Yes,No
+240,T6942 (2).jpg,Abstained,Possible POD / DN Invoice,Abstained,Possible POD / DN Invoice,Yes,No
+241,T6942.jpg,Abstained,Possible POD / DN Invoice,Abstained,Possible POD / DN Invoice,Yes,No
+242,T6969.jpg,Abstained,Possible POD / DN Invoice,Abstained,Possible POD / DN Invoice,Yes,No
+243,T6972.jpg,Abstained,Possible POD / DN Invoice,Abstained,Possible POD / DN Invoice,Yes,No
+244,T6996.jpg,Abstained,Purchase Invoice,Predicted,POD,No,No
+245,T7093.jpg,Abstained,Possible POD / DN Invoice,Abstained,Possible POD / DN Invoice,Yes,No
+246,T7123.jpg,Abstained,Possible POD / DN Invoice,Abstained,Possible POD / DN Invoice,Yes,No
+247,T7127.jpg,Abstained,Possible POD / DN Invoice,Abstained,Possible POD / DN Invoice,Yes,No
+248,T7129.jpg,Abstained,Possible POD / DN Invoice,Abstained,Possible POD / DN Invoice,Yes,No
+249,T7133.jpg,Abstained,Possible POD / DN Invoice,Abstained,Possible POD / DN Invoice,Yes,No

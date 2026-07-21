@@ -1,0 +1,6 @@
+file,doc_type,number,source,status,in_db,elapsed_s,error
+PI (1).pdf,PI,SD2509081980,pdf_image,REVIEW,YES,23.4,
+PI (10).pdf,PI,SD2509082723,pdf_image,REVIEW,YES,20.7,
+PI (11).pdf,PI,SD2509082724,pdf_image,REVIEW,YES,10.0,
+PI (12).pdf,PI,SD2509083368,pdf_image,REVIEW,YES,17.4,
+PI (13).pdf,PI,SD2509083641,pdf_image,REVIEW,YES,18.7,

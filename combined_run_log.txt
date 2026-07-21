@@ -1,0 +1,63 @@
+
+Dataset : E:\DN Associates\Mock Run for Benchmarking\BabyDataset POD
+Files   : 43
+Engines : PaddleOCR + Tesseract (2 threads/file), Paddle-anchored scoring
+Output  : E:\DN Associates\Mock Run for Benchmarking\my-python-app\combined_results.csv
+
+  #  File             Paddle           Tess             Combined         Conf Label       t
+----------------------------------------------------------------------------------------------------
+  1  POD (1).jpg      DN/26-27/7916    DN/26-27/7916    DN/26-27/7916     100 GREEN     16s
+  2  POD (10).jpg     DN/26-27/7999    DN/26-27/7999    DN/26-27/7999     100 GREEN     14s
+  3  POD (11).jpg     -                -                -                   0 GREY      57s
+  4  POD (12).jpg     DN/26-27/8005    -                DN/26-27/8005      85 YELLOW    15s
+  5  POD (13).jpg     -                -                -                   0 GREY     128s
+  6  POD (14).jpg     DN/26-27/8061    DN/26-27/8064    DN/26-27/8061      35 RED       26s
+  7  POD (15).jpg     DN/26-27/8090    DN/26-27/8090    DN/26-27/8090     100 GREEN     11s
+  8  POD (16).jpg     DN/26-27/8095    -                DN/26-27/8095      85 YELLOW    11s
+  9  POD (17).jpg     DN/26-27/8182    T1200            DN/26-27/8182      35 RED       13s
+ 10  POD (18).jpg     -                -                -                   0 GREY      65s
+ 11  POD (19).jpg     DN/26-27/8214    -                DN/26-27/8214      85 YELLOW    14s
+ 12  POD (2).jpg      DN/26-27/7918    DN/26-27/7918    DN/26-27/7918     100 GREEN     14s
+ 13  POD (20).jpg     DN/26-27/8247    -                DN/26-27/8247      85 YELLOW    18s
+ 14  POD (21).jpg     DN/26-27/4620    DN/26-27/4620    DN/26-27/4620     100 GREEN     15s
+ 15  POD (22).jpg     DN/26-27/4625    DN/26-27/4625    DN/26-27/4625     100 GREEN     14s
+ 16  POD (23).jpg     DN/26-27/5420    DN/26-27/5420    DN/26-27/5420     100 GREEN     14s
+ 17  POD (24).jpg     DN/26-27/5424    DN/26-27/5424    DN/26-27/5424     100 GREEN     16s
+ 18  POD (25).jpg     DN/26-27/5426    DN/26-27/5426    DN/26-27/5426     100 GREEN     16s
+ 19  POD (26).jpg     DN/26-27/5476    DN/26-27/5476    DN/26-27/5476     100 GREEN     16s
+ 20  POD (27).jpg     DN/26-27/5633    DN/26-27/5633    DN/26-27/5633     100 GREEN     16s
+ 21  POD (28).jpg     DN/26-27/5634    DN/26-27/5634    DN/26-27/5634     100 GREEN     16s
+ 22  POD (29).jpg     DN/26-27/5645    DN/26-27/5645    DN/26-27/5645     100 GREEN     16s
+ 23  POD (3).jpg      DN/26-27/7921    DN/26-27/7921    DN/26-27/7921     100 GREEN     15s
+ 24  POD (30).jpg     DN/26-27/5646    DN/26-27/5646    DN/26-27/5646     100 GREEN     15s
+ 25  POD (31).jpg     DN/26-27/5647    DN/26-27/5647    DN/26-27/5647     100 GREEN     15s
+ 26  POD (32).jpg     DN/26-27/5652    DN/26-27/5652    DN/26-27/5652     100 GREEN     13s
+ 27  POD (33).jpg     DN/26-27/5844    -                DN/26-27/5844      85 YELLOW    15s
+ 28  POD (34).jpg     DN/26-27/5845    DN/26-27/5845    DN/26-27/5845     100 GREEN     14s
+ 29  POD (35).jpg     DN/26-27/5846    DN/26-27/5846    DN/26-27/5846     100 GREEN     15s
+ 30  POD (36).jpg     DN/26-27/5864    -                DN/26-27/5864      85 YELLOW    24s
+ 31  POD (37).jpg     DN/26-27/5875    DN/26-27/5875    DN/26-27/5875     100 GREEN     18s
+ 32  POD (38).jpg     DN/26-27/5875    DN/26-27/5875    DN/26-27/5875     100 GREEN     23s
+ 33  POD (39).jpg     DN/26-27/5882    -                DN/26-27/5882      85 YELLOW    23s
+ 34  POD (4).jpg      DN/26-27/7949    -                DN/26-27/7949      85 YELLOW    13s
+ 35  POD (40).jpg     DN/26-27/5887    DN/26-27/5887    DN/26-27/5887     100 GREEN     17s
+ 36  POD (41).jpg     DN/26-27/5948    DN/26227/59      DN/26-27/5948      35 RED       24s
+ 37  POD (42).jpg     DN/26-27/5949    DN/26-27/5949    DN/26-27/5949     100 GREEN     14s
+ 38  POD (43).jpg     DN/26-27/5951    DN/26-27/5951    DN/26-27/5951     100 GREEN     14s
+ 39  POD (5).jpg      DN/26-27/7960    -                DN/26-27/7960      85 YELLOW    16s
+ 40  POD (6).jpg      DN/26-27/7961    DN/26-27/7964    DN/26-27/7961      35 RED       13s
+ 41  POD (7).jpg      DN/26-27/7965    DN/26-27/7965    DN/26-27/7965     100 GREEN     13s
+ 42  POD (8).jpg      DN/26-27/7967    DN/26-27/7967    DN/26-27/7967     100 GREEN     13s
+ 43  POD (9).jpg      DN/26-27/7969    26-              DN/26-27/7969      35 RED       13s
+
+====================================================================================================
+TOTAL        : 43
+PREDICTED    : 40 (93.0%)
+GREEN  (both agree, conf 100) : 26
+YELLOW (paddle only,  conf 85): 9
+ORANGE (tess only,    conf 50): 0
+RED    (DISAGREE,     conf 35): 5  <- reviewer must pick
+GREY   (none / error,  conf 0): 3
+AVG TIME     : 20.5s/file
+CSV          : E:\DN Associates\Mock Run for Benchmarking\my-python-app\combined_results.csv
+====================================================================================================

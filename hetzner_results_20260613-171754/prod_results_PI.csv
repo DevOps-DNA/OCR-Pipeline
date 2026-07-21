@@ -1,0 +1,46 @@
+file,doc_type,number,source,status,in_db,elapsed_s,error
+PI (1).pdf,PI,SD2509081980,pdf_image,REVIEW,YES,12.0,
+PI (10).pdf,PI,SD2509082723,pdf_image,REVIEW,YES,10.2,
+PI (11).pdf,PI,SD2509082724,pdf_image,REVIEW,YES,9.5,
+PI (12).pdf,PI,SD2509083368,pdf_image,REVIEW,YES,11.9,
+PI (13).pdf,PI,SD2509083641,pdf_image,REVIEW,YES,12.1,
+PI (14).pdf,PI,SO2509083644,pdf_image,REVIEW,NO,11.8,
+PI (15).pdf,PI,SD2509083960,pdf_image,REVIEW,YES,12.8,
+PI (16).pdf,PI,SD2509083974,pdf_image,REVIEW,YES,10.4,
+PI (17).pdf,PI,SD2509065290,pdf_image,REVIEW,NO,9.7,
+PI (18).pdf,PI,SI2509113391,pdf_image,REVIEW,YES,26.8,
+PI (19).pdf,PI,SI2509113415,pdf_image+zone,REVIEW,YES,27.6,
+PI (2).pdf,PI,SD2509081981,pdf_image,REVIEW,YES,11.9,
+PI (20).pdf,PI,SI2509113450,pdf_image,REVIEW,YES,9.2,
+PI (21).pdf,PI,,,BLANK,,108.8,
+PI (22).pdf,PI,SI2509113532,pdf_image,REVIEW,YES,27.8,
+PI (23).pdf,PI,SI2509113533,pdf_image,REVIEW,YES,8.2,
+PI (24).pdf,PI,SI2509113674,pdf_image,REVIEW,YES,12.4,
+PI (25).pdf,PI,SI2509113675,pdf_image,REVIEW,YES,13.4,
+PI (26).pdf,PI,SI2509113676,pdf_image,REVIEW,YES,10.8,
+PI (27).pdf,PI,,,ERROR,,90.5,exit -9: no output
+PI (28).pdf,PI,SI2509113678,pdf_image,REVIEW,YES,10.4,
+PI (29).pdf,PI,SI2509113684,pdf_image,REVIEW,YES,14.6,
+PI (3).pdf,PI,SD2509081983,pdf_image,REVIEW,YES,9.8,
+PI (30).pdf,PI,SI2509113745,pdf_image,REVIEW,YES,16.5,
+PI (31).pdf,PI,,,ERROR,,116.5,exit -9: no output
+PI (32).pdf,PI,SI2509113752,pdf_image,REVIEW,YES,35.4,
+PI (33).pdf,PI,,,ERROR,,120.2,exit -9: no output
+PI (34).pdf,PI,SI2509114027,pdf_image,REVIEW,YES,12.3,
+PI (35).pdf,PI,,,ERROR,,105.2,exit -9: no output
+PI (36).pdf,PI,SI2509114105,pdf_image,REVIEW,YES,16.3,
+PI (37).pdf,PI,,,BLANK,,42.2,
+PI (38).pdf,PI,,,ERROR,,100.5,exit -9: no output
+PI (39).pdf,PI,,,ERROR,,112.0,exit -9: no output
+PI (4).pdf,PI,SD2509081984,pdf_image,REVIEW,YES,15.8,
+PI (40).pdf,PI,,,BLANK,,32.9,
+PI (41).pdf,PI,,,BLANK,,36.1,
+PI (42).pdf,PI,,,ERROR,,113.1,exit -9: no output
+PI (43).pdf,PI,,,BLANK,,116.4,
+PI (44).pdf,PI,,,ERROR,,114.7,exit -9: no output
+PI (45).pdf,PI,,,ERROR,,100.5,exit -9: no output
+PI (5).pdf,PI,SD2509082194,pdf_image+zone,REVIEW,YES,27.4,
+PI (6).pdf,PI,SD2509082195,pdf_image,REVIEW,YES,10.1,
+PI (7).pdf,PI,SD2509082196,pdf_image,REVIEW,YES,15.6,
+PI (8).pdf,PI,SD2509082615,pdf_image,REVIEW,YES,10.7,
+PI (9).pdf,PI,SD2509082616,pdf_image,REVIEW,YES,17.2,

@@ -1,0 +1,43 @@
+
+Doc type : PI (Purchase Invoice) — field: Invoice No
+Dataset  : E:\DN Associates\Mock Run for Benchmarking\BabyDataset PI  (45 files)
+Output   : E:\DN Associates\Mock Run for Benchmarking\my-python-app\prod_results_PI.csv
+
+Phase 0  cache: 0 hit, 45 to process
+Phase 1  text-layer (parallel): 0 resolved in 1.2s | 45 need OCR
+Phase 2  OCR (serial, dual-engine + zone escalation):
+   PI (10).pdf                    SD2509082723           YELLOW    96s
+   PI (13).pdf                    SD2509083641           YELLOW    50s
+   PI (14).pdf                    SO2509083644           YELLOW    41s
+   PI (15).pdf                    SD2509083960           YELLOW    47s
+   PI (16).pdf                    SD2509083974           YELLOW    41s
+   PI (1).pdf                     SD2509081980           YELLOW    38s
+   PI (12).pdf                    SD2509083368           GREEN     47s
+   PI (17).pdf                    SD2509065290           GREEN     38s
+   PI (18).pdf                    SI2509113391           YELLOW    89s
+   PI (11).pdf                    SD2509082724           GREEN     39s
+   PI (2).pdf                     SD2509081981           YELLOW    61s
+   PI (19).pdf                    SI2509113415           YELLOW    81s
+   PI (22).pdf                    SI2509113532           YELLOW    79s
+   PI (24).pdf                    SI2509113674           YELLOW    68s
+   PI (21).pdf                    -                      GREY      97s
+   PI (23).pdf                    SI2509113533           YELLOW    30s
+   PI (20).pdf                    SI2509113450           YELLOW    57s
+   PI (28).pdf                    SI2509113678           YELLOW   109s
+   PI (26).pdf                    exit 3221225477: no output ERROR    138s
+   PI (27).pdf                    -                      GREY     174s
+   PI (29).pdf                    SI2509113684           YELLOW    62s
+   PI (3).pdf                     SD2509081983           YELLOW    44s
+   PI (30).pdf                    SI2509113745           YELLOW    69s
+   PI (31).pdf                    -                      GREY     125s
+   PI (33).pdf                    -                      GREY      98s
+   PI (25).pdf                    SI2509113675           YELLOW    51s
+   PI (35).pdf                    -                      GREY     114s
+   PI (34).pdf                    SI2509114027           YELLOW    64s
+   PI (36).pdf                    SI2509114105           YELLOW    64s
+   PI (32).pdf                    exit 3221225477: no output ERROR    183s
+   PI (37).pdf                    exit 3221225477: no output ERROR    209s
+   PI (38).pdf                    exit 3221225477: no output ERROR    244s
+   PI (41).pdf                    -                      GREY     116s
+   PI (39).pdf                    exit 3221225477: no output ERROR    125s
+   PI (4).pdf                     SD2509081984           GREEN     41s

@@ -1,0 +1,1 @@
+{"root":["./src/app.tsx","./src/docviewer.tsx","./src/api.ts","./src/main.tsx","./src/types.ts","./src/three/documentscanner.tsx","./src/three/particlecore.tsx"],"errors":true,"version":"5.9.3"}

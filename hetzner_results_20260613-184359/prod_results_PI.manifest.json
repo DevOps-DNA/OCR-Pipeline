@@ -1,0 +1,18 @@
+{
+  "run_at": "2026-06-13T13:13:33",
+  "doc_type": "PI",
+  "dataset": "/opt/dn/data/BabyDataset PI",
+  "files": 45,
+  "extracted": 31,
+  "status_counts": {
+    "REVIEW": 31,
+    "BLANK": 14,
+    "ERROR": 0
+  },
+  "total_seconds": 1068.8,
+  "ocr_workers": 2,
+  "python": "3.11.15",
+  "engines": "PaddleOCR only (Tesseract removed); pypdfium2 PDF text layer",
+  "review": "ALL files require manual review (no auto-accept, no confidence scoring)",
+  "csv": "/opt/dn/app/my-python-app/prod_results_PI.csv"
+}

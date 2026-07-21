@@ -1,0 +1,18 @@
+{
+  "run_at": "2026-06-13T10:04:49",
+  "doc_type": "POD",
+  "dataset": "/opt/dn/data/BabyDataset POD",
+  "files": 5,
+  "extracted": 1,
+  "status_counts": {
+    "REVIEW": 1,
+    "BLANK": 0,
+    "ERROR": 4
+  },
+  "total_seconds": 57.9,
+  "ocr_workers": 3,
+  "python": "3.11.15",
+  "engines": "PaddleOCR only (Tesseract removed); pypdfium2 PDF text layer",
+  "review": "ALL files require manual review (no auto-accept, no confidence scoring)",
+  "csv": "/opt/dn/app/my-python-app/prod_results_POD.csv"
+}

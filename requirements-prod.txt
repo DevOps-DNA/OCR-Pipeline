@@ -1,0 +1,19 @@
+# Production runtime for the prod/ OCR pipeline + review server (Linux, Python 3.11).
+# Pin ONLY the version-sensitive pair (paddle) and let paddleocr pull its OWN
+# compatible numpy + opencv. Over-pinning numpy AND opencv to the Windows freeze
+# made the resolver dead-lock on Linux (opencv 4.13 wants numpy>=2, paddle wants
+# numpy<2). numpy<2 is kept as a guard for paddle. The box also needs the apt
+# packages libgl1 + libglib2.0-0 (see deploy/setup.sh) so opencv imports headless.
+paddlepaddle==2.6.2
+paddleocr==2.8.1
+numpy<2
+pypdfium2
+pillow
+psutil
+# paddle 2.6 imports setuptools at runtime (paddle/utils/cpp_extension). A
+# `python3.11 -m venv` bundles it, but a `uv venv` (or py3.12 venv) does NOT —
+# pin it so any clean venv works. NOTE: this paddle wheel is verified on Linux
+# x86_64; the macOS arm64 (Apple Silicon) wheel imports but SEGFAULTs on the
+# first inference — run OCR on the Linux box, not on an M-series Mac (see
+# VERIFICATION.md "macOS migration").
+setuptools

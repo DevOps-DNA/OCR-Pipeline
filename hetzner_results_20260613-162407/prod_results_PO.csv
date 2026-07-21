@@ -1,0 +1,6 @@
+file,doc_type,number,source,status,in_db,elapsed_s,error
+PO (1).jpg,PO,,,BLANK,,11.5,
+PO (1).pdf,PO,0566,digital_text,REVIEW,NO,0.0,
+PO (10).pdf,PO,0694,digital_text,REVIEW,NO,0.0,
+PO (11).pdf,PO,707,digital_text,REVIEW,YES,0.0,
+PO (12).pdf,PO,746,digital_text,REVIEW,YES,0.0,

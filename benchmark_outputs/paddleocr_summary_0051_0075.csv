@@ -1,0 +1,10 @@
+metric,value
+engine,paddleocr
+dataset_dir,E:\DN Associates\Mock Run for Benchmarking\MockData POD
+total_files,20
+predicted,0
+abstained,20
+prediction_rate,0.0
+abstention_rate,100.0
+document_type::Possible POD / DN Invoice,8
+document_type::Unknown,12

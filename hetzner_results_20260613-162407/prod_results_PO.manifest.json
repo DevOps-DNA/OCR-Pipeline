@@ -1,0 +1,18 @@
+{
+  "run_at": "2026-06-13T10:53:41",
+  "doc_type": "PO",
+  "dataset": "/opt/dn/data/BabyDataset PO",
+  "files": 5,
+  "extracted": 4,
+  "status_counts": {
+    "REVIEW": 4,
+    "BLANK": 1,
+    "ERROR": 0
+  },
+  "total_seconds": 56.8,
+  "ocr_workers": 3,
+  "python": "3.11.15",
+  "engines": "PaddleOCR only (Tesseract removed); pypdfium2 PDF text layer",
+  "review": "ALL files require manual review (no auto-accept, no confidence scoring)",
+  "csv": "/opt/dn/app/my-python-app/prod_results_PO.csv"
+}

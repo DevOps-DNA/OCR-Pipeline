@@ -1,0 +1,36 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+  background: #000000;
+  color: #ffffff;
+}
+
+/* Brutalist: no smoothing of focus rings into soft glows; keep edges hard. */
+* {
+  outline: none;
+}
+
+/* Sync sweep: a clinical-blue line glides down the panel once per Refresh,
+   so tapping Refresh always produces a smooth, visible response. */
+@keyframes syncsweep {
+  0% { transform: translateY(0); opacity: 0; }
+  12% { opacity: 0.95; }
+  100% { transform: translateY(100vh); opacity: 0; }
+}
+.sync-sweep {
+  box-shadow: 0 0 14px 2px rgba(37, 99, 235, 0.85);
+  animation: syncsweep 700ms ease-out forwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    animation: none !important;
+    transition: none !important;
+  }
+}

@@ -1,0 +1,13 @@
+metric,value
+engine,textract
+dataset_dir,E:\DN Associates\Mock Run for Benchmarking\MockData POD
+total_files,249
+predicted,17
+abstained,232
+prediction_rate,6.83
+abstention_rate,93.17
+document_type::POD,9
+document_type::Possible POD / DN Invoice,219
+document_type::Purchase Invoice,14
+document_type::Purchase Order,2
+document_type::Unknown,5

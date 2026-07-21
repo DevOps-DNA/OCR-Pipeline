@@ -1,0 +1,25 @@
+[Unit]
+Description=DN Associates review API (prod.server)
+After=network.target
+
+[Service]
+Type=simple
+User=dn
+WorkingDirectory=/opt/dn/app/my-python-app
+# --- paths/data (see DEPLOY.md) ---
+Environment=DN_PROJECT_ROOT=/opt/dn/data
+Environment=DN_DB_CSV=/opt/dn/data/db.csv
+Environment=DN_TESSERACT_CMD=tesseract
+# --- bind to localhost; nginx is the only thing public ---
+Environment=DN_HOST=127.0.0.1
+Environment=DN_PORT=8000
+# empty = no CORS header (frontend is same-origin behind nginx)
+Environment=DN_CORS_ORIGIN=
+ExecStart=/opt/dn/venv/bin/python -m prod.server
+Restart=on-failure
+RestartSec=3
+# OCR can be memory-hungry; let systemd restart rather than OOM the box
+MemoryHigh=12G
+
+[Install]
+WantedBy=multi-user.target

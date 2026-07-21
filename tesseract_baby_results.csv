@@ -1,0 +1,44 @@
+file,predicted,confidence,invoice_no,order_no,customer,doc_type,ocr_mode,ocr_quality,ocr_calls,elapsed_s,reason
+POD (1).jpg,True,100,DN/26-27/7916,2655179002677,KGMU,Possible POD / DN Invoice,fast+deep,354,5,13.8,DN invoice found but receiving proof not confirmed
+POD (10).jpg,True,100,DN/26-27/7999,,UnknownCustomer,Possible POD / DN Invoice,fast+deep,410,5,9.6,DN invoice found but receiving proof not confirmed
+POD (11).jpg,True,100,DN/26-27/8001,1425,UnknownCustomer,Possible POD / DN Invoice,fast+deep,353,5,9.6,DN invoice found but receiving proof not confirmed
+POD (12).jpg,False,0,,,UnknownCustomer,Unknown,fast+deep-zones,38,8,9.0,No primary number found; OCR quality is low; Confidence below 70
+POD (13).jpg,True,100,DN/26-27/8021,2656179005048,Amrit Pharmacy,Possible POD / DN Invoice,fast+deep,302,5,11.7,DN invoice found but receiving proof not confirmed
+POD (14).jpg,True,100,DN/26-27/8064,QUARDUPLICATE,KGMU,Possible POD / DN Invoice,fast+deep,375,5,21.0,DN invoice found but receiving proof not confirmed
+POD (15).jpg,True,100,DN/26-27/8090,KGMC/HRF/223,Revolving Fund,Purchase Order,fast+deep,445,5,12.0,Hospital order detected; stamp/signature/received/verified text ignored; Classification conflict: hospital/order indicators + invoice indicators; Purchase Order selected
+POD (16).jpg,True,100,DN/26-27/8095,KGMC/HRF/346,Revolving Fund,Purchase Order,fast+deep,445,5,11.0,Classification conflict: hospital/order indicators + invoice indicators; Purchase Order selected
+POD (17).jpg,True,100,DN/26-27/8182,PEBESIGEGDEL,KGMU,Possible POD / DN Invoice,fast+deep,360,5,8.3,DN invoice found but receiving proof not confirmed
+POD (18).jpg,False,0,,,UnknownCustomer,Unknown,fast+deep-zones,21,8,6.2,No primary number found; OCR quality is low; Confidence below 70
+POD (19).jpg,False,0,,,UnknownCustomer,Unknown,fast+deep-zones,27,8,6.3,No primary number found; OCR quality is low; Confidence below 70
+POD (2).jpg,True,100,DN/26-27/7918,,KGMU,Possible POD / DN Invoice,fast+deep,391,5,8.9,DN invoice found but receiving proof not confirmed
+POD (20).jpg,False,0,,,UnknownCustomer,Unknown,fast+deep-zones,19,8,7.5,No primary number found; OCR quality is low; Confidence below 70
+POD (21).jpg,True,100,DN/26-27/4620,,Chandan Pharmacy,Possible POD / DN Invoice,fast+deep,410,5,11.5,DN invoice found but receiving proof not confirmed
+POD (22).jpg,True,100,DN/26-27/4625,MO045-85993,Chandan Pharmacy,Possible POD / DN Invoice,fast+deep,410,5,12.4,DN invoice found but receiving proof not confirmed
+POD (23).jpg,True,100,DN/26-27/5420,M0045-86314,Chandan Pharmacy,Possible POD / DN Invoice,fast+deep,375,5,11.2,DN invoice found but receiving proof not confirmed
+POD (24).jpg,True,100,DN/26-27/5424,,Chandan Pharmacy,Possible POD / DN Invoice,fast+deep,375,5,13.2,DN invoice found but receiving proof not confirmed
+POD (25).jpg,True,100,DN/26-27/5426,120,Chandan Pharmacy,Possible POD / DN Invoice,fast+deep,410,5,11.0,DN invoice found but receiving proof not confirmed
+POD (26).jpg,True,100,DN/26-27/5476,,Chandan Pharmacy,Possible POD / DN Invoice,fast+deep,375,5,11.2,DN invoice found but receiving proof not confirmed
+POD (27).jpg,True,100,DN/26-27/5633,120,Chandan Pharmacy,Possible POD / DN Invoice,fast+deep,410,5,11.7,DN invoice found but receiving proof not confirmed
+POD (28).jpg,True,100,DN/26-27/5634,,Chandan Pharmacy,Possible POD / DN Invoice,fast+deep,410,5,10.8,DN invoice found but receiving proof not confirmed
+POD (29).jpg,True,100,DN/26-27/5645,,Chandan Pharmacy,Possible POD / DN Invoice,fast+deep,410,5,11.9,DN invoice found but receiving proof not confirmed
+POD (3).jpg,True,100,DN/26-27/7821,,Amrit Pharmacy,Possible POD / DN Invoice,fast+deep,389,5,7.6,DN invoice found but receiving proof not confirmed
+POD (30).jpg,True,100,DN/26-27/5646,,Chandan Pharmacy,Possible POD / DN Invoice,fast+deep,410,5,11.2,DN invoice found but receiving proof not confirmed
+POD (31).jpg,True,100,DN/26-27/5647,,Chandan Pharmacy,Possible POD / DN Invoice,fast+deep,375,5,11.8,DN invoice found but receiving proof not confirmed
+POD (32).jpg,True,100,DN/26-27/5652,ATH,) F,Possible POD / DN Invoice,fast+deep,375,5,12.1,DN invoice found but receiving proof not confirmed
+POD (33).jpg,True,100,DN/26-27/5844,,Chandan Pharmacy,Possible POD / DN Invoice,fast+deep,410,5,12.3,DN invoice found but receiving proof not confirmed
+POD (34).jpg,True,100,DN/26-27/5845,MO045-86191,Chandan Pharmacy,Possible POD / DN Invoice,fast+deep,410,5,11.6,DN invoice found but receiving proof not confirmed
+POD (35).jpg,True,100,DN/26-27/584,MO045-86260,Chandan Pharmacy,Possible POD / DN Invoice,fast+deep,410,5,11.5,DN invoice found but receiving proof not confirmed
+POD (36).jpg,True,100,DN/26-27/5864,120,Chandan Pharmacy,Possible POD / DN Invoice,fast+deep-zones,410,8,28.8,DN invoice found but receiving proof not confirmed
+POD (37).jpg,True,100,DN/26-27/5875,120,Chandan Pharmacy,Possible POD / DN Invoice,fast+deep,410,5,13.4,DN invoice found but receiving proof not confirmed
+POD (38).jpg,True,100,DN/26-27/5875,120,UnknownCustomer,POD,fast,410,1,4.2,
+POD (39).jpg,True,100,,120,Chandan Pharmacy,Possible POD / DN Invoice,fast+deep,340,5,24.2,DN invoice found but receiving proof not confirmed
+POD (4).jpg,True,100,DN/26-27/7949,,IHA Sanjay Gandhi,POD,fast,375,1,2.0,
+POD (40).jpg,True,100,DN/26-27/5887,MO045-86321,Chandan Pharmacy,Possible POD / DN Invoice,fast+deep,410,5,11.0,DN invoice found but receiving proof not confirmed
+POD (41).jpg,True,100,DN/26-27/5948,120,LTD,Possible POD / DN Invoice,fast+deep-zones,410,8,20.9,DN invoice found but receiving proof not confirmed
+POD (42).jpg,True,100,DN/26-27/5949,120,Chandan Pharmacy,Possible POD / DN Invoice,fast+deep,410,5,10.9,DN invoice found but receiving proof not confirmed
+POD (43).jpg,True,100,DN/26-27/5951,,Chandan Pharmacy,Possible POD / DN Invoice,fast+deep,410,5,10.6,DN invoice found but receiving proof not confirmed
+POD (5).jpg,True,100,DN/26-27/7960,260650,IHA Sanjay Gandhi,Possible POD / DN Invoice,fast+deep,375,5,12.3,DN invoice found but receiving proof not confirmed
+POD (6).jpg,True,100,DN/26-27/7961,260593,IHA Sanjay Gandhi,Possible POD / DN Invoice,fast+deep,375,5,11.8,DN invoice found but receiving proof not confirmed
+POD (7).jpg,True,100,DN/26-27/7965,260398,IHA Sanjay Gandhi,Possible POD / DN Invoice,fast+deep,334,5,11.4,DN invoice found but receiving proof not confirmed
+POD (8).jpg,True,100,DN/26-27/7967,260458,IHA Sanjay Gandhi,Possible POD / DN Invoice,fast+deep,325,5,10.1,DN invoice found but receiving proof not confirmed
+POD (9).jpg,True,100,DN/26-27/7969,260414,IHA Sanjay Gandhi,Possible POD / DN Invoice,fast+deep,308,5,10.9,DN invoice found but receiving proof not confirmed

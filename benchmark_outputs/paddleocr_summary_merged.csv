@@ -1,0 +1,13 @@
+metric,value
+engine,paddleocr
+dataset_dir,Merged
+total_files,249
+predicted,26
+abstained,223
+prediction_rate,10.44
+abstention_rate,89.56
+document_type::POD,16
+document_type::Possible POD / DN Invoice,175
+document_type::Purchase Invoice,9
+document_type::Purchase Order,3
+document_type::Unknown,46
